@@ -20,6 +20,7 @@ import {
   setAppointmentNotesAction,
   setAppointmentStatusAction,
 } from "@/actions/admin";
+import { AppointmentServiceEditor, type ServiceOption } from "./appointment-service-editor";
 import { AdminNav } from "@/features/admin/components/admin-nav";
 import { BUSINESS } from "@/lib/constants";
 import { formatCrc, formatPhoneDisplay } from "@/utils/date";
@@ -40,6 +41,7 @@ type AppointmentRow = {
   notes: string | null;
   priceEstimated: boolean;
   service: {
+    id: string;
     name: string;
     priceCrc: number;
     durationMinutes: number;
@@ -48,6 +50,7 @@ type AppointmentRow = {
 };
 
 type Props = {
+  services: ServiceOption[];
   date: string;
   total: number;
   upcoming: number;
@@ -57,6 +60,7 @@ type Props = {
 };
 
 export function AdminDayBoard({
+  services,
   date,
   total,
   upcoming,
@@ -81,9 +85,7 @@ export function AdminDayBoard({
   }, []);
 
   useEffect(() => {
-    setNotesById(
-      Object.fromEntries(appointments.map((a) => [a.id, a.notes])),
-    );
+    setNotesById(Object.fromEntries(appointments.map((a) => [a.id, a.notes])));
   }, [appointments]);
 
   const todayYmd = formatInTimeZone(now, BUSINESS.timezone, "yyyy-MM-dd");
@@ -209,16 +211,13 @@ export function AdminDayBoard({
         <div className="mt-4 grid grid-cols-3 gap-2 border border-border bg-surface text-center md:gap-0 md:divide-x md:divide-border">
           <Stat value={String(upcoming)} label="Por atender" />
           <Stat value={String(completed)} label="Listas" />
-          <Stat
-            value={String(total)}
-            label="Total"
-          />
+          <Stat value={String(total)} label="Total" />
         </div>
         <div className="border border-t-0 border-border bg-surface px-3 py-3 text-center text-silver">
           Ingresos del día · {formatCrc(revenueCrc)}
-          {appointments.some((a) => a.status === "COMPLETED" && a.priceEstimated) && (
-            <p className="text-xs text-muted">Incluye precios estimados</p>
-          )}
+          {appointments.some(
+            (a) => a.status === "COMPLETED" && a.priceEstimated,
+          ) && <p className="text-xs text-muted">Incluye precios estimados</p>}
         </div>
 
         <section className="mt-5 grid gap-3 md:grid-cols-2 md:gap-4">
@@ -303,7 +302,8 @@ export function AdminDayBoard({
                   <p className="mt-1 text-sm text-muted">
                     {appt.service.name} ·{" "}
                     {formatDuration(appt.service.durationMinutes)} ·{" "}
-                    {formatCrc(appt.service.priceCrc)}{appt.priceEstimated && " (estimado)"}
+                    {formatCrc(appt.service.priceCrc)}
+                    {appt.priceEstimated && " (estimado)"}
                   </p>
                   <p className="mt-1 text-sm text-silver">
                     {appt.barber.name.split(" ")[0] ?? appt.barber.name}
@@ -364,6 +364,22 @@ export function AdminDayBoard({
                       <StickyNote className="h-4 w-4" />
                       {hasNote ? "Ver notas" : "Agregar nota"}
                     </button>
+                  )}
+
+                  {appt.status !== "NO_SHOW" && (
+                    <AppointmentServiceEditor
+                      key={
+                        appt.id +
+                        appt.service.id +
+                        appt.service.priceCrc +
+                        appt.priceEstimated
+                      }
+                      id={appt.id}
+                      current={appt.service}
+                      services={services}
+                      estimated={appt.priceEstimated}
+                      completed={appt.status === "COMPLETED"}
+                    />
                   )}
 
                   {!done ? (

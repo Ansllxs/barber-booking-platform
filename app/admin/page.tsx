@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { requireAdmin, getAdminDayAction } from "@/actions/admin";
 import { AdminDayBoard } from "@/features/admin/components/admin-day-board";
+import { listActiveServices } from "@/services/appointment.service";
 import { todayYmd } from "@/services/admin-appointments.service";
 
 export const metadata: Metadata = {
@@ -34,10 +35,12 @@ export default async function AdminPage({ searchParams }: Props) {
   }
 
   const { appointments, ...stats } = result.data;
+  const services = await listActiveServices();
 
   return (
     <main className="bg-luxury min-h-dvh">
       <AdminDayBoard
+        services={services}
         date={stats.date}
         total={stats.total}
         upcoming={stats.upcoming}
@@ -52,7 +55,13 @@ export default async function AdminPage({ searchParams }: Props) {
           status: a.status,
           notes: a.notes,
           priceEstimated: a.priceEstimated,
-          service: { ...a.service, priceCrc: a.priceCrc },
+          service: {
+            ...a.service,
+            priceCrc: a.priceCrc,
+            durationMinutes: Math.round(
+              (a.endAt.getTime() - a.startAt.getTime()) / 60000,
+            ),
+          },
           barber: a.barber,
         }))}
       />

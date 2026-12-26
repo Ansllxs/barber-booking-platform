@@ -5,11 +5,14 @@ import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import {
   getAdminDayStats,
+  changeAppointmentService,
+  AdminAppointmentError,
   todayYmd,
   updateAppointmentNotes,
   updateAppointmentStatus,
 } from "@/services/admin-appointments.service";
 import { sendAdminCustomerOutreach } from "@/services/whatsapp.service";
+import { z } from "zod";
 import { rateLimit } from "@/lib/rate-limit";
 import type { ActionResult } from "@/types/booking";
 
@@ -95,6 +98,7 @@ export async function setAppointmentStatusAction(input: {
     // Al cancelar (u otros cambios), refrescar panel y flujo público de reserva
     // para que el horario vuelva a aparecer disponible de inmediato.
     revalidatePath("/admin");
+    revalidatePath("/admin/ingresos");
     revalidatePath("/reservar");
 
     return {
@@ -165,5 +169,40 @@ export async function contactCustomerWhatsAppAction(input: {
   } catch (error) {
     console.error(error);
     return { success: false, error: "No se pudo enviar el WhatsApp" };
+  }
+}
+
+export async function changeAppointmentServiceAction(
+  input: unknown,
+): Promise<ActionResult<{ id: string }>> {
+  if (!(await isAdminAuthenticated()))
+    return { success: false, error: "No autorizado" };
+  const parsed = z
+    .object({
+      id: z.string().min(1),
+      serviceId: z.string().min(1),
+      expectedServiceId: z.string().min(1),
+      expectedPriceCrc: z.number().int().nonnegative(),
+      historicalPriceCrc: z.number().int().min(0).max(2_147_483_647).optional(),
+    })
+    .safeParse(input);
+  if (!parsed.success)
+    return { success: false, error: "Servicio o precio inválido" };
+  try {
+    const updated = await changeAppointmentService(parsed.data);
+    revalidatePath("/admin");
+    revalidatePath("/admin/ingresos");
+    revalidatePath("/reservar");
+    revalidatePath("/reservar/exito/" + updated.id);
+    return { success: true, data: { id: updated.id } };
+  } catch (error) {
+    console.error(error);
+    return {
+      success: false,
+      error:
+        error instanceof AdminAppointmentError
+          ? error.message
+          : "No se pudo cambiar el servicio. Vuelve a intentarlo.",
+    };
   }
 }

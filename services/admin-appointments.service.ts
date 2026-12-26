@@ -1,5 +1,7 @@
 import { formatInTimeZone, fromZonedTime } from "date-fns-tz";
 import { prisma } from "@/lib/prisma";
+import { computeEndAt, parseTimeToMinutes } from "@/utils/date";
+import { isStartAllowedInSegment } from "@/services/availability-slots";
 import { BUSINESS } from "@/lib/constants";
 
 const TIMEZONE = BUSINESS.timezone;
@@ -26,6 +28,7 @@ export async function getAppointmentsForDate(dateYmd: string) {
     include: {
       service: {
         select: {
+          id: true,
           name: true,
           priceCrc: true,
           durationMinutes: true,
@@ -83,4 +86,159 @@ export async function updateAppointmentNotes(id: string, notes: string | null) {
     data: { notes: trimmed },
     select: { id: true, notes: true },
   });
+}
+
+export class AdminAppointmentError extends Error {}
+
+export async function changeAppointmentService(input: {
+  id: string;
+  serviceId: string;
+  expectedServiceId: string;
+  expectedPriceCrc: number;
+  historicalPriceCrc?: number;
+}) {
+  return prisma.$transaction(
+    async (tx) => {
+      const appointment = await tx.appointment.findUnique({
+        where: { id: input.id },
+      });
+      if (
+        !appointment ||
+        !["PENDING", "CONFIRMED", "COMPLETED"].includes(appointment.status)
+      ) {
+        throw new AdminAppointmentError(
+          "Esta cita no permite cambiar el servicio.",
+        );
+      }
+      const service = await tx.service.findUnique({
+        where: { id: input.serviceId },
+      });
+      if (
+        !service ||
+        (!service.isActive && service.id !== appointment.serviceId)
+      ) {
+        throw new AdminAppointmentError("Servicio no disponible.");
+      }
+      if (
+        appointment.serviceId !== input.expectedServiceId ||
+        (service.id !== appointment.serviceId &&
+          service.priceCrc !== input.expectedPriceCrc)
+      ) {
+        throw new AdminAppointmentError(
+          "La cita o el precio cambió. Actualiza la agenda antes de guardar.",
+        );
+      }
+      if (
+        appointment.priceEstimated &&
+        input.historicalPriceCrc === undefined
+      ) {
+        throw new AdminAppointmentError(
+          "Confirma el precio histórico antes de guardar.",
+        );
+      }
+      if (
+        input.historicalPriceCrc !== undefined &&
+        !appointment.priceEstimated
+      ) {
+        throw new AdminAppointmentError(
+          "Solo se puede ajustar manualmente un precio histórico estimado.",
+        );
+      }
+      if (service.id === appointment.serviceId && !appointment.priceEstimated) {
+        return appointment;
+      }
+
+      let endAt = appointment.endAt;
+      // Do not rewrite the actual reserved interval of a completed visit.
+      if (
+        appointment.status !== "COMPLETED" &&
+        service.id !== appointment.serviceId
+      ) {
+        endAt = computeEndAt(appointment.startAt, service.durationMinutes);
+        if (endAt > appointment.endAt) {
+          const date = formatInTimeZone(
+            appointment.startAt,
+            TIMEZONE,
+            "yyyy-MM-dd",
+          );
+          const day =
+            Number(formatInTimeZone(appointment.startAt, TIMEZONE, "i")) % 7;
+          const startMinutes = parseTimeToMinutes(
+            formatInTimeZone(appointment.startAt, TIMEZONE, "HH:mm"),
+          );
+          const [hours, overlap, blocked, blockedDate, settings] =
+            await Promise.all([
+              tx.businessHours.findMany({
+                where: {
+                  barberId: appointment.barberId,
+                  dayOfWeek: day,
+                  isClosed: false,
+                },
+                orderBy: { openTime: "asc" },
+              }),
+              tx.appointment.findFirst({
+                where: {
+                  id: { not: appointment.id },
+                  barberId: appointment.barberId,
+                  status: { in: ["PENDING", "CONFIRMED", "COMPLETED"] },
+                  startAt: { lt: endAt },
+                  endAt: { gt: appointment.startAt },
+                },
+              }),
+              tx.blockedHour.findFirst({
+                where: {
+                  OR: [{ barberId: appointment.barberId }, { barberId: null }],
+                  startAt: { lt: endAt },
+                  endAt: { gt: appointment.startAt },
+                },
+              }),
+              tx.blockedDate.findFirst({
+                where: {
+                  OR: [{ barberId: appointment.barberId }, { barberId: null }],
+                  date: new Date(date + "T00:00:00Z"),
+                },
+              }),
+              tx.settings.findUnique({ where: { id: "default" } }),
+            ]);
+          const fits = hours.some((h, i) =>
+            isStartAllowedInSegment({
+              startMinutes,
+              durationMinutes: service.durationMinutes,
+              segmentOpen: parseTimeToMinutes(h.openTime),
+              segmentClose: parseTimeToMinutes(h.closeTime),
+              isLastSegment: i === hours.length - 1,
+            }),
+          );
+          const buffer = settings?.bufferMinutes ?? 0;
+          const bufferOverlap =
+            buffer > 0 &&
+            (await tx.appointment.findFirst({
+              where: {
+                id: { not: appointment.id },
+                barberId: appointment.barberId,
+                status: { in: ["PENDING", "CONFIRMED", "COMPLETED"] },
+                startAt: { lt: computeEndAt(endAt, buffer) },
+                endAt: { gt: computeEndAt(appointment.startAt, -buffer) },
+              },
+            }));
+          if (!fits || overlap || blocked || blockedDate || bufferOverlap) {
+            throw new AdminAppointmentError(
+              "El nuevo servicio no cabe en el horario sin afectar otras citas.",
+            );
+          }
+        }
+      }
+
+      return tx.appointment.update({
+        where: { id: appointment.id },
+        data: {
+          serviceId: service.id,
+          endAt,
+          priceCrc: input.historicalPriceCrc ?? service.priceCrc,
+          priceEstimated: false,
+        },
+      });
+    },
+    { isolationLevel: "Serializable" },
+  );
 }
