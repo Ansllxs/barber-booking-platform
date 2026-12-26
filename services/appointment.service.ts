@@ -44,6 +44,13 @@ export async function createAppointment(
   });
 
   return prisma.$transaction(async (tx) => {
+    const service = await tx.service.findFirst({
+      where: { id: input.serviceId, isActive: true },
+      select: { priceCrc: true, durationMinutes: true },
+    });
+    if (!service || endAt.getTime() - input.startAt.getTime() !== service.durationMinutes * 60_000) {
+      throw new Error("El servicio cambió. Vuelve a seleccionar el horario.");
+    }
     const overlap = await tx.appointment.findFirst({
       where: {
         barberId: input.barberId,
@@ -63,6 +70,7 @@ export async function createAppointment(
         barberId: input.barberId,
         serviceId: input.serviceId,
         customerName,
+        priceCrc: service.priceCrc,
         customerPhone,
         startAt: input.startAt,
         endAt,
@@ -96,7 +104,7 @@ export async function createAppointment(
     });
 
     return appointment;
-  });
+  }, { isolationLevel: "Serializable" });
 }
 
 export async function getAppointmentById(

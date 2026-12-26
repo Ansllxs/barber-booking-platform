@@ -96,7 +96,7 @@ export default async function BookingSuccessPage({ params }: Props) {
                 Precio
               </dt>
               <dd className="mt-1 text-foreground">
-                {formatCrc(appointment.service.priceCrc)}
+                {formatCrc(appointment.priceCrc)}{appointment.priceEstimated && " (estimado)"}
               </dd>
             </div>
           </div>

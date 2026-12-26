@@ -100,6 +100,9 @@ model Appointment {
   barberId           String
   serviceId          String
   customerName       String
+  /// Price captured at booking or explicit service change.
+  priceCrc           Int
+  priceEstimated     Boolean           @default(false)
   customerPhone      String
   startAt            DateTime
   endAt              DateTime

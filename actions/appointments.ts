@@ -168,7 +168,7 @@ export async function createBookingAction(
         endAt: appointment.endAt.toISOString(),
         serviceName: appointment.service.name,
         barberName: appointment.barber.name,
-        priceCrc: appointment.service.priceCrc,
+        priceCrc: appointment.priceCrc,
         durationMinutes: appointment.service.durationMinutes,
       },
     };

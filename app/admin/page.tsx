@@ -51,7 +51,8 @@ export default async function AdminPage({ searchParams }: Props) {
           endAt: a.endAt.toISOString(),
           status: a.status,
           notes: a.notes,
-          service: a.service,
+          priceEstimated: a.priceEstimated,
+          service: { ...a.service, priceCrc: a.priceCrc },
           barber: a.barber,
         }))}
       />

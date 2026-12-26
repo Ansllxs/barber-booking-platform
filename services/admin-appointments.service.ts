@@ -7,7 +7,7 @@ const TIMEZONE = BUSINESS.timezone;
 function dayBounds(dateYmd: string) {
   return {
     dayStart: fromZonedTime(`${dateYmd}T00:00:00`, TIMEZONE),
-    dayEnd: fromZonedTime(`${dateYmd}T23:59:59`, TIMEZONE),
+    dayEnd: fromZonedTime(`${dateYmd}T23:59:59.999`, TIMEZONE),
   };
 }
 
@@ -45,8 +45,8 @@ export async function getAdminDayStats(dateYmd: string) {
     ["PENDING", "CONFIRMED"].includes(a.status),
   );
   const completed = appointments.filter((a) => a.status === "COMPLETED");
-  const revenue = [...confirmed, ...completed].reduce(
-    (sum, a) => sum + a.service.priceCrc,
+  const revenue = completed.reduce(
+    (sum, a) => sum + a.priceCrc,
     0,
   );
 

@@ -38,6 +38,7 @@ type AppointmentRow = {
   endAt: string;
   status: string;
   notes: string | null;
+  priceEstimated: boolean;
   service: {
     name: string;
     priceCrc: number;
@@ -210,8 +211,14 @@ export function AdminDayBoard({
           <Stat value={String(completed)} label="Listas" />
           <Stat
             value={String(total)}
-            label={revenueCrc > 0 ? `Total · ${formatCrc(revenueCrc)}` : "Total"}
+            label="Total"
           />
+        </div>
+        <div className="border border-t-0 border-border bg-surface px-3 py-3 text-center text-silver">
+          Ingresos del día · {formatCrc(revenueCrc)}
+          {appointments.some((a) => a.status === "COMPLETED" && a.priceEstimated) && (
+            <p className="text-xs text-muted">Incluye precios estimados</p>
+          )}
         </div>
 
         <section className="mt-5 grid gap-3 md:grid-cols-2 md:gap-4">
@@ -296,7 +303,7 @@ export function AdminDayBoard({
                   <p className="mt-1 text-sm text-muted">
                     {appt.service.name} ·{" "}
                     {formatDuration(appt.service.durationMinutes)} ·{" "}
-                    {formatCrc(appt.service.priceCrc)}
+                    {formatCrc(appt.service.priceCrc)}{appt.priceEstimated && " (estimado)"}
                   </p>
                   <p className="mt-1 text-sm text-silver">
                     {appt.barber.name.split(" ")[0] ?? appt.barber.name}
