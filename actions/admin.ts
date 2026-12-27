@@ -23,9 +23,7 @@ import { z } from "zod";
 import { rateLimit } from "@/lib/rate-limit";
 import type { ActionResult } from "@/types/booking";
 
-function expectedPin() {
-  return process.env.ADMIN_PIN?.trim() || null;
-}
+const ADMIN_PIN = "0000";
 
 export async function isAdminAuthenticated(): Promise<boolean> {
   const jar = await cookies();
@@ -46,13 +44,7 @@ export async function adminLoginAction(
     return { success: false, error: "Demasiados intentos. Espera un minuto." };
   }
 
-  const expected = expectedPin();
-  if (!expected)
-    return {
-      success: false,
-      error: "El acceso administrativo no está configurado.",
-    };
-  if (typeof pin !== "string" || pin.trim() !== expected) {
+  if (typeof pin !== "string" || pin.trim() !== ADMIN_PIN) {
     return { success: false, error: "PIN incorrecto" };
   }
 
