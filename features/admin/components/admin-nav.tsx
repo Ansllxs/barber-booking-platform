@@ -10,6 +10,7 @@ const LINKS = [
   { href: "/admin", label: "Agenda" },
   { href: "/admin/servicios", label: "Servicios" },
   { href: "/admin/horarios", label: "Horarios" },
+  { href: "/admin/ingresos", label: "Ingresos" },
 ] as const;
 
 export function AdminNav({
@@ -43,7 +44,7 @@ export function AdminNav({
         </form>
       </div>
 
-      <nav className="mt-4 flex gap-2 overflow-x-auto">
+      <nav className="mt-4 grid grid-cols-2 gap-2 sm:flex">
         {LINKS.map((link) => {
           const active =
             link.href === "/admin"

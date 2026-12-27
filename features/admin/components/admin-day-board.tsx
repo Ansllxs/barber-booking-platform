@@ -327,7 +327,6 @@ export function AdminDayBoard({
                           onChange={(e) => setDraftNote(e.target.value)}
                           rows={3}
                           maxLength={500}
-                          placeholder="Ej: se llevó cera, cambió a corte + barba…"
                           className="min-h-20 w-full resize-y border border-border bg-surface px-3 py-2 text-sm text-foreground outline-none placeholder:text-muted focus:border-silver/50"
                           autoFocus
                         />
