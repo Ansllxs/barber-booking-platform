@@ -1,6 +1,12 @@
 "use server";
 
 import { saveWalkIn, walkInSchema } from "@/services/walk-in.service";
+import {
+  ADMIN_COOKIE,
+  SESSION_AGE_SECONDS,
+  createAdminSession,
+  verifyAdminSession,
+} from "@/lib/admin-session";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
@@ -17,16 +23,13 @@ import { z } from "zod";
 import { rateLimit } from "@/lib/rate-limit";
 import type { ActionResult } from "@/types/booking";
 
-const COOKIE_NAME = "coeli_admin";
-const COOKIE_VALUE = "authenticated";
-
 function expectedPin() {
-  return process.env.ADMIN_PIN?.trim() || "0000";
+  return process.env.ADMIN_PIN?.trim() || null;
 }
 
 export async function isAdminAuthenticated(): Promise<boolean> {
   const jar = await cookies();
-  return jar.get(COOKIE_NAME)?.value === COOKIE_VALUE;
+  return verifyAdminSession(jar.get(ADMIN_COOKIE)?.value);
 }
 
 export async function requireAdmin() {
@@ -43,17 +46,32 @@ export async function adminLoginAction(
     return { success: false, error: "Demasiados intentos. Espera un minuto." };
   }
 
-  if (pin.trim() !== expectedPin()) {
+  const expected = expectedPin();
+  if (!expected)
+    return {
+      success: false,
+      error: "El acceso administrativo no está configurado.",
+    };
+  if (typeof pin !== "string" || pin.trim() !== expected) {
     return { success: false, error: "PIN incorrecto" };
   }
 
+  let session: string;
+  try {
+    session = await createAdminSession();
+  } catch {
+    return {
+      success: false,
+      error: "El acceso administrativo no está configurado.",
+    };
+  }
   const jar = await cookies();
-  jar.set(COOKIE_NAME, COOKIE_VALUE, {
+  jar.set(ADMIN_COOKIE, session, {
     httpOnly: true,
     sameSite: "lax",
     secure: process.env.NODE_ENV === "production",
     path: "/",
-    maxAge: 60 * 60 * 24 * 30, // 30 days — tablet stays logged in
+    maxAge: SESSION_AGE_SECONDS, // 30 days — tablet stays logged in
   });
 
   return { success: true, data: { ok: true } };
@@ -61,7 +79,7 @@ export async function adminLoginAction(
 
 export async function adminLogoutAction() {
   const jar = await cookies();
-  jar.delete(COOKIE_NAME);
+  jar.delete(ADMIN_COOKIE);
   redirect("/admin/login");
 }
 

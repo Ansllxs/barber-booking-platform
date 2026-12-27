@@ -1,7 +1,7 @@
 import { type NextRequest, NextResponse } from "next/server";
 import { updateSession } from "@/lib/supabase/middleware";
 
-const ADMIN_COOKIE = "coeli_admin";
+import { ADMIN_COOKIE, verifyAdminSession } from "@/lib/admin-session";
 
 export async function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
@@ -15,7 +15,9 @@ export async function middleware(request: NextRequest) {
   );
 
   if (isAdmin && !supabaseConfigured) {
-    const authed = request.cookies.get(ADMIN_COOKIE)?.value === "authenticated";
+    const authed = await verifyAdminSession(
+      request.cookies.get(ADMIN_COOKIE)?.value,
+    );
     if (!isAdminLogin && !authed) {
       const url = request.nextUrl.clone();
       url.pathname = "/admin/login";
