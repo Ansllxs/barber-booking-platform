@@ -14,7 +14,8 @@
     "db:seed": "tsx prisma/seed.ts",
     "db:studio": "prisma studio",
     "whatsapp:test": "tsx scripts/test-whatsapp.ts",
-    "availability:test": "tsx scripts/test-availability.ts"
+    "availability:test": "tsx scripts/test-availability.ts",
+    "revenue:test": "node --import tsx scripts/test-revenue.ts"
   },
   "dependencies": {
     "@hookform/resolvers": "^5.5.7",
