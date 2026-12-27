@@ -20,7 +20,10 @@ import {
   setAppointmentNotesAction,
   setAppointmentStatusAction,
 } from "@/actions/admin";
-import { AppointmentServiceEditor, type ServiceOption } from "./appointment-service-editor";
+import {
+  AppointmentServiceEditor,
+  type ServiceOption,
+} from "./appointment-service-editor";
 import { AdminNav } from "@/features/admin/components/admin-nav";
 import { BUSINESS } from "@/lib/constants";
 import { formatCrc, formatPhoneDisplay } from "@/utils/date";
@@ -31,7 +34,10 @@ import {
 import { formatDuration } from "@/features/booking/types";
 import { cn } from "@/lib/utils";
 
+import { WalkInForm, type WalkInOptions } from "./walk-in-form";
 type AppointmentRow = {
+  version: string;
+  barberId: string;
   id: string;
   customerName: string;
   customerPhone: string;
@@ -50,6 +56,7 @@ type AppointmentRow = {
 };
 
 type Props = {
+  options: WalkInOptions;
   services: ServiceOption[];
   date: string;
   total: number;
@@ -60,6 +67,7 @@ type Props = {
 };
 
 export function AdminDayBoard({
+  options,
   services,
   date,
   total,
@@ -78,6 +86,12 @@ export function AdminDayBoard({
   const [editingNoteId, setEditingNoteId] = useState<string | null>(null);
   const [draftNote, setDraftNote] = useState("");
   const [noteError, setNoteError] = useState<string | null>(null);
+
+  useEffect(() => {
+    const refreshCatalog = () => router.refresh();
+    window.addEventListener("focus", refreshCatalog);
+    return () => window.removeEventListener("focus", refreshCatalog);
+  }, [router]);
 
   useEffect(() => {
     const id = window.setInterval(() => setNow(new Date()), 30_000);
@@ -118,14 +132,17 @@ export function AdminDayBoard({
   ) {
     if (status === "CANCELLED") {
       const ok = window.confirm(
-        "¿Cancelar esta cita? El horario quedará libre otra vez.",
+        id.startsWith("walkin-")
+          ? "¿Anular este servicio y descontarlo de los ingresos?"
+          : "¿Cancelar esta cita? El horario quedará libre otra vez.",
       );
       if (!ok) return;
     }
 
     setBusyId(id);
     startTransition(() => {
-      void setAppointmentStatusAction({ id, status }).then(() => {
+      void setAppointmentStatusAction({ id, status }).then((result) => {
+        if (!result.success) window.alert(result.error);
         setBusyId(null);
         router.refresh();
       });
@@ -220,6 +237,15 @@ export function AdminDayBoard({
           ) && <p className="text-xs text-muted">Incluye precios estimados</p>}
         </div>
 
+        {date <= todayYmd &&
+          new Date(date + "T00:00:00Z").getUTCDay() !== 0 && (
+            <WalkInForm
+              key={date}
+              date={date}
+              options={options}
+              services={services}
+            />
+          )}
         <section className="mt-5 grid gap-3 md:grid-cols-2 md:gap-4">
           {active.length === 0 && cancelled.length === 0 ? (
             <div className="border border-dashed border-border px-4 py-16 text-center md:col-span-2">
@@ -230,6 +256,7 @@ export function AdminDayBoard({
           {active.map((appt) => {
             const busy = pending && busyId === appt.id;
             const isNext = nextUp?.id === appt.id;
+            const manual = appt.id.startsWith("walkin-");
             const done =
               appt.status === "COMPLETED" || appt.status === "NO_SHOW";
             const note = notesById[appt.id] ?? null;
@@ -252,15 +279,17 @@ export function AdminDayBoard({
               BUSINESS.timezone,
               "h:mm a",
             );
-            const reminderHref = buildWhatsAppUrl(
-              appt.customerPhone,
-              buildReminderToCustomerMessage({
-                customerName: appt.customerName,
-                serviceName: appt.service.name,
-                fecha: fechaLabel,
-                hora: horaLabel,
-              }),
-            );
+            const reminderHref = manual
+              ? ""
+              : buildWhatsAppUrl(
+                  appt.customerPhone,
+                  buildReminderToCustomerMessage({
+                    customerName: appt.customerName,
+                    serviceName: appt.service.name,
+                    fecha: fechaLabel,
+                    hora: horaLabel,
+                  }),
+                );
 
             return (
               <article
@@ -308,131 +337,165 @@ export function AdminDayBoard({
                   <p className="mt-1 text-sm text-silver">
                     {appt.barber.name.split(" ")[0] ?? appt.barber.name}
                   </p>
-                  <a
-                    href={`tel:+${phoneDigits}`}
-                    className="mt-2 inline-flex min-h-10 items-center gap-1.5 text-sm text-silver hover:underline"
-                  >
-                    <Phone className="h-3.5 w-3.5" />
-                    {formatPhoneDisplay(appt.customerPhone)}
-                  </a>
+                  {manual && (
+                    <p className="mt-1 text-xs text-silver">
+                      Servicio manual · Sin cita
+                    </p>
+                  )}
+                  {phoneDigits && (
+                    <a
+                      href={`tel:+${phoneDigits}`}
+                      className="mt-2 inline-flex min-h-10 items-center gap-1.5 text-sm text-silver hover:underline"
+                    >
+                      <Phone className="h-3.5 w-3.5" />
+                      {formatPhoneDisplay(appt.customerPhone)}
+                    </a>
+                  )}
                 </div>
 
                 <div className="mt-4 space-y-2">
-                  {editing ? (
-                    <div className="space-y-2 border border-border bg-background p-3">
-                      <label className="block space-y-1.5">
-                        <span className="text-xs text-muted">Nota</span>
-                        <textarea
-                          value={draftNote}
-                          onChange={(e) => setDraftNote(e.target.value)}
-                          rows={3}
-                          maxLength={500}
-                          className="min-h-20 w-full resize-y border border-border bg-surface px-3 py-2 text-sm text-foreground outline-none placeholder:text-muted focus:border-silver/50"
-                          autoFocus
-                        />
-                      </label>
-                      {noteError ? (
-                        <p className="text-sm text-danger">{noteError}</p>
-                      ) : null}
-                      <div className="grid grid-cols-2 gap-2">
-                        <button
-                          type="button"
-                          disabled={busy}
-                          onClick={closeNoteEditor}
-                          className="inline-flex min-h-11 items-center justify-center border border-border text-sm text-muted active:bg-surface-elevated disabled:opacity-40"
-                        >
-                          Cancelar
-                        </button>
-                        <button
-                          type="button"
-                          disabled={busy}
-                          onClick={() => saveNote(appt.id)}
-                          className="inline-flex min-h-11 items-center justify-center bg-silver text-sm font-medium text-black active:bg-silver-bright disabled:opacity-40"
-                        >
-                          {busy ? "Guardando…" : "Guardar"}
-                        </button>
-                      </div>
-                    </div>
-                  ) : (
-                    <button
-                      type="button"
-                      disabled={busy}
-                      onClick={() => openNoteEditor(appt.id)}
-                      className="inline-flex min-h-11 w-full items-center justify-center gap-2 border border-border bg-background text-sm text-silver active:bg-surface-elevated disabled:opacity-40 md:min-h-12"
-                    >
-                      <StickyNote className="h-4 w-4" />
-                      {hasNote ? "Ver notas" : "Agregar nota"}
-                    </button>
-                  )}
-
-                  {appt.status !== "NO_SHOW" && (
-                    <AppointmentServiceEditor
-                      key={
-                        appt.id +
-                        appt.service.id +
-                        appt.service.priceCrc +
-                        appt.priceEstimated
-                      }
-                      id={appt.id}
-                      current={appt.service}
-                      services={services}
-                      estimated={appt.priceEstimated}
-                      completed={appt.status === "COMPLETED"}
-                    />
-                  )}
-
-                  {!done ? (
+                  {manual ? (
                     <>
-                      <a
-                        href={reminderHref}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex min-h-11 w-full items-center justify-center gap-2 border border-border bg-background text-sm text-silver active:bg-surface-elevated md:min-h-12"
-                      >
-                        <MessageCircle className="h-4 w-4" />
-                        Enviar recordatorio
-                      </a>
-
+                      {note && (
+                        <p className="whitespace-pre-wrap break-words text-sm text-muted">
+                          {note}
+                        </p>
+                      )}
+                      <WalkInForm
+                        key={appt.version}
+                        record={appt}
+                        date={date}
+                        options={options}
+                        services={services}
+                      />
                       <button
                         type="button"
                         disabled={busy}
-                        onClick={() => updateStatus(appt.id, "COMPLETED")}
-                        className="inline-flex min-h-12 w-full items-center justify-center gap-2 bg-silver text-sm font-medium text-black active:bg-silver-bright disabled:opacity-40 md:min-h-14 md:text-base"
+                        onClick={() => updateStatus(appt.id, "CANCELLED")}
+                        className="min-h-11 w-full text-sm text-danger"
                       >
-                        <Check className="h-4 w-4" />
-                        {busy ? "Guardando…" : "Ya atendí"}
+                        Anular registro
                       </button>
-                      <div className="grid grid-cols-2 gap-2">
-                        <button
-                          type="button"
-                          disabled={busy}
-                          onClick={() => updateStatus(appt.id, "NO_SHOW")}
-                          className="inline-flex min-h-11 items-center justify-center gap-1.5 border border-border text-sm text-muted active:bg-surface-elevated disabled:opacity-40 md:min-h-12"
-                        >
-                          <UserX className="h-4 w-4" />
-                          No vino
-                        </button>
-                        <button
-                          type="button"
-                          disabled={busy}
-                          onClick={() => updateStatus(appt.id, "CANCELLED")}
-                          className="inline-flex min-h-11 items-center justify-center gap-1.5 border border-border text-sm text-danger active:bg-surface-elevated disabled:opacity-40 md:min-h-12"
-                        >
-                          <X className="h-4 w-4" />
-                          Cancelar
-                        </button>
-                      </div>
                     </>
                   ) : (
-                    <button
-                      type="button"
-                      disabled={busy}
-                      onClick={() => updateStatus(appt.id, "CONFIRMED")}
-                      className="inline-flex min-h-10 w-full items-center justify-center gap-1.5 text-sm text-muted hover:text-silver active:text-silver-bright disabled:opacity-40"
-                    >
-                      <Undo2 className="h-3.5 w-3.5" />
-                      {busy ? "Guardando…" : "Deshacer"}
-                    </button>
+                    <>
+                      {editing ? (
+                        <div className="space-y-2 border border-border bg-background p-3">
+                          <label className="block space-y-1.5">
+                            <span className="text-xs text-muted">Nota</span>
+                            <textarea
+                              value={draftNote}
+                              onChange={(e) => setDraftNote(e.target.value)}
+                              rows={3}
+                              maxLength={500}
+                              className="min-h-20 w-full resize-y border border-border bg-surface px-3 py-2 text-sm text-foreground outline-none placeholder:text-muted focus:border-silver/50"
+                              autoFocus
+                            />
+                          </label>
+                          {noteError ? (
+                            <p className="text-sm text-danger">{noteError}</p>
+                          ) : null}
+                          <div className="grid grid-cols-2 gap-2">
+                            <button
+                              type="button"
+                              disabled={busy}
+                              onClick={closeNoteEditor}
+                              className="inline-flex min-h-11 items-center justify-center border border-border text-sm text-muted active:bg-surface-elevated disabled:opacity-40"
+                            >
+                              Cancelar
+                            </button>
+                            <button
+                              type="button"
+                              disabled={busy}
+                              onClick={() => saveNote(appt.id)}
+                              className="inline-flex min-h-11 items-center justify-center bg-silver text-sm font-medium text-black active:bg-silver-bright disabled:opacity-40"
+                            >
+                              {busy ? "Guardando…" : "Guardar"}
+                            </button>
+                          </div>
+                        </div>
+                      ) : (
+                        <button
+                          type="button"
+                          disabled={busy}
+                          onClick={() => openNoteEditor(appt.id)}
+                          className="inline-flex min-h-11 w-full items-center justify-center gap-2 border border-border bg-background text-sm text-silver active:bg-surface-elevated disabled:opacity-40 md:min-h-12"
+                        >
+                          <StickyNote className="h-4 w-4" />
+                          {hasNote ? "Ver notas" : "Agregar nota"}
+                        </button>
+                      )}
+
+                      {appt.status !== "NO_SHOW" && (
+                        <AppointmentServiceEditor
+                          key={
+                            appt.id +
+                            appt.service.id +
+                            appt.service.priceCrc +
+                            appt.priceEstimated
+                          }
+                          id={appt.id}
+                          current={appt.service}
+                          services={services}
+                          estimated={appt.priceEstimated}
+                          completed={appt.status === "COMPLETED"}
+                        />
+                      )}
+
+                      {!done ? (
+                        <>
+                          <a
+                            href={reminderHref}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex min-h-11 w-full items-center justify-center gap-2 border border-border bg-background text-sm text-silver active:bg-surface-elevated md:min-h-12"
+                          >
+                            <MessageCircle className="h-4 w-4" />
+                            Enviar recordatorio
+                          </a>
+
+                          <button
+                            type="button"
+                            disabled={busy}
+                            onClick={() => updateStatus(appt.id, "COMPLETED")}
+                            className="inline-flex min-h-12 w-full items-center justify-center gap-2 bg-silver text-sm font-medium text-black active:bg-silver-bright disabled:opacity-40 md:min-h-14 md:text-base"
+                          >
+                            <Check className="h-4 w-4" />
+                            {busy ? "Guardando…" : "Ya atendí"}
+                          </button>
+                          <div className="grid grid-cols-2 gap-2">
+                            <button
+                              type="button"
+                              disabled={busy}
+                              onClick={() => updateStatus(appt.id, "NO_SHOW")}
+                              className="inline-flex min-h-11 items-center justify-center gap-1.5 border border-border text-sm text-muted active:bg-surface-elevated disabled:opacity-40 md:min-h-12"
+                            >
+                              <UserX className="h-4 w-4" />
+                              No vino
+                            </button>
+                            <button
+                              type="button"
+                              disabled={busy}
+                              onClick={() => updateStatus(appt.id, "CANCELLED")}
+                              className="inline-flex min-h-11 items-center justify-center gap-1.5 border border-border text-sm text-danger active:bg-surface-elevated disabled:opacity-40 md:min-h-12"
+                            >
+                              <X className="h-4 w-4" />
+                              Cancelar
+                            </button>
+                          </div>
+                        </>
+                      ) : (
+                        <button
+                          type="button"
+                          disabled={busy}
+                          onClick={() => updateStatus(appt.id, "CONFIRMED")}
+                          className="inline-flex min-h-10 w-full items-center justify-center gap-1.5 text-sm text-muted hover:text-silver active:text-silver-bright disabled:opacity-40"
+                        >
+                          <Undo2 className="h-3.5 w-3.5" />
+                          {busy ? "Guardando…" : "Deshacer"}
+                        </button>
+                      )}
+                    </>
                   )}
                 </div>
               </article>

@@ -176,6 +176,7 @@ export async function sendAdminCustomerOutreach(
   appointmentId: string,
   kind: "reminder" | "waiting" | "confirm" = "reminder",
 ): Promise<SendResult> {
+  if (appointmentId.startsWith("walkin-")) return { ok: false, error: "Servicio sin reserva" };
   const appointment = await prisma.appointment.findUnique({
     where: { id: appointmentId },
     include: { service: { select: { name: true } } },
@@ -230,6 +231,7 @@ export async function sendAdminCustomerOutreach(
 export async function sendAppointmentConfirmation(
   appointmentId: string,
 ): Promise<SendResult> {
+  if (appointmentId.startsWith("walkin-")) return { ok: false, error: "Servicio sin reserva" };
   const appointment = await prisma.appointment.findUnique({
     where: { id: appointmentId },
     include: {

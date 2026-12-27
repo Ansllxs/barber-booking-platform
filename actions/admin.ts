@@ -1,5 +1,6 @@
 "use server";
 
+import { saveWalkIn, walkInSchema } from "@/services/walk-in.service";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
@@ -203,6 +204,30 @@ export async function changeAppointmentServiceAction(
         error instanceof AdminAppointmentError
           ? error.message
           : "No se pudo cambiar el servicio. Vuelve a intentarlo.",
+    };
+  }
+}
+
+export async function saveWalkInAction(
+  input: unknown,
+): Promise<ActionResult<{ id: string }>> {
+  if (!(await isAdminAuthenticated()))
+    return { success: false, error: "No autorizado" };
+  const parsed = walkInSchema.safeParse(input);
+  if (!parsed.success)
+    return { success: false, error: "Revisa los datos del servicio manual." };
+  try {
+    const saved = await saveWalkIn(parsed.data);
+    revalidatePath("/admin");
+    revalidatePath("/admin/ingresos");
+    return { success: true, data: { id: saved.id } };
+  } catch (error) {
+    return {
+      success: false,
+      error:
+        error instanceof AdminAppointmentError
+          ? error.message
+          : "No se pudo guardar. Actualiza la agenda y revisa si ya existe el registro.",
     };
   }
 }

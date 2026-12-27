@@ -1,3 +1,4 @@
+import { walkInOptions } from "@/services/walk-in.service";
 import type { Metadata } from "next";
 import { requireAdmin, getAdminDayAction } from "@/actions/admin";
 import { AdminDayBoard } from "@/features/admin/components/admin-day-board";
@@ -35,12 +36,16 @@ export default async function AdminPage({ searchParams }: Props) {
   }
 
   const { appointments, ...stats } = result.data;
-  const services = await listActiveServices();
+  const [services, options] = await Promise.all([
+    listActiveServices(),
+    walkInOptions(),
+  ]);
 
   return (
     <main className="bg-luxury min-h-dvh">
       <AdminDayBoard
         services={services}
+        options={options}
         date={stats.date}
         total={stats.total}
         upcoming={stats.upcoming}
@@ -48,6 +53,8 @@ export default async function AdminPage({ searchParams }: Props) {
         revenueCrc={stats.revenueCrc}
         appointments={appointments.map((a) => ({
           id: a.id,
+          version: a.updatedAt.toISOString(),
+          barberId: a.barberId,
           customerName: a.customerName,
           customerPhone: a.customerPhone,
           startAt: a.startAt.toISOString(),

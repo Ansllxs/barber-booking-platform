@@ -66,8 +66,10 @@ export async function updateAppointmentStatus(
   id: string,
   status: "CONFIRMED" | "COMPLETED" | "CANCELLED" | "NO_SHOW",
 ) {
+  const manual = id.startsWith("walkin-");
+  if (manual && status !== "CANCELLED") throw new AdminAppointmentError("Usa el editor de servicios manuales.");
   return prisma.appointment.update({
-    where: { id },
+    where: manual ? { id, source: "ADMIN", status: "COMPLETED" } : { id },
     data: {
       status,
       cancellationReason: status === "CANCELLED" ? "Cancelada desde el panel" : null,
@@ -103,7 +105,7 @@ export async function changeAppointmentService(input: {
         where: { id: input.id },
       });
       if (
-        !appointment ||
+        !appointment || appointment.id.startsWith("walkin-") ||
         !["PENDING", "CONFIRMED", "COMPLETED"].includes(appointment.status)
       ) {
         throw new AdminAppointmentError(
