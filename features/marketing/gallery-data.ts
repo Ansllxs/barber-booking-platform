@@ -2,16 +2,16 @@ export const GALLERY_IMAGES = [
   {
     src: "/gallery/02-fade-v.png",
     alt: "Corte fade en COELI BARBER CLUB",
-    span: "tall",
+    title: "Fade en V",
   },
   {
     src: "/gallery/03-texture.png",
     alt: "Corte texturizado",
-    span: "normal",
+    title: "Corte texturizado",
   },
   {
     src: "/gallery/04-corte-barba.png",
     alt: "Corte y barba",
-    span: "normal",
+    title: "Corte y barba",
   },
 ] as const;
