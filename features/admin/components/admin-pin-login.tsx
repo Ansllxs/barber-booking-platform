@@ -13,7 +13,7 @@ export function AdminPinLogin({
 }: {
   role?: "admin" | "barber";
 }) {
-  const length = role === "admin" ? 6 : 4;
+  const length = 4;
   const router = useRouter();
   const [pin, setPin] = useState("");
   const [error, setError] = useState<string | null>(null);

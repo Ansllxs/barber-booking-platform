@@ -58,7 +58,10 @@ export async function adminLoginAction(
 
   const expected =
     role === "barber" ? BARBER_PIN : process.env.COELI_ADMIN_PIN?.trim();
-  if (!expected || (role === "admin" && !/^\d{6}$/.test(expected)))
+  if (
+    !expected ||
+    (role === "admin" && (!/^\d{4}$/.test(expected) || expected === BARBER_PIN))
+  )
     return {
       success: false,
       error: "El acceso administrativo no está configurado.",
