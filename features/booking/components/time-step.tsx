@@ -30,8 +30,8 @@ export function TimeStep({
           Elige la hora
         </h2>
         <p className="text-sm text-muted">
-          Horarios habituales hasta las 7:00 p.m. Si una cita deja espacio, puede
-          haber un horario adicional hasta las 7:15 p.m.
+          Horarios habituales hasta las 7:00 p.m. Si una cita deja espacio,
+          puede haber un horario adicional hasta las 7:15 p.m.
         </p>
       </header>
 
@@ -59,7 +59,12 @@ export function TimeStep({
                     : "border-border bg-surface text-foreground hover:border-silver/40",
                 )}
               >
-                {toDisplayLabel(slot.label)}
+                <span className="block">{toDisplayLabel(slot.label)}</span>
+                {slot.barberName && (
+                  <span className="mt-1 block break-words text-xs opacity-80">
+                    {slot.barberName}
+                  </span>
+                )}
               </button>
             );
           })}

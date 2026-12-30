@@ -34,6 +34,7 @@ export function BookingWizard({ services, barbers }: Props) {
   const router = useRouter();
   const [step, setStep] = useState<WizardStep>("service");
   const [service, setService] = useState<BookingService | null>(null);
+  const [barberId, setBarberId] = useState<string | undefined>();
   const [date, setDate] = useState<string | null>(null);
   const [slot, setSlot] = useState<TimeSlot | null>(null);
   const [customer, setCustomer] = useState<BookingCustomerInput>({
@@ -59,6 +60,7 @@ export function BookingWizard({ services, barbers }: Props) {
 
     void getBookableDatesAction({
       serviceId: service.id,
+      barberId,
     }).then((result) => {
       if (cancelled) return;
       setLoadingDates(false);
@@ -73,7 +75,7 @@ export function BookingWizard({ services, barbers }: Props) {
     return () => {
       cancelled = true;
     };
-  }, [service]);
+  }, [service, barberId]);
 
   useEffect(() => {
     if (!service || !date) return;
@@ -85,6 +87,7 @@ export function BookingWizard({ services, barbers }: Props) {
 
     void getAvailabilityAction({
       serviceId: service.id,
+      barberId,
       date,
     }).then((result) => {
       if (cancelled) return;
@@ -100,7 +103,7 @@ export function BookingWizard({ services, barbers }: Props) {
     return () => {
       cancelled = true;
     };
-  }, [service, date]);
+  }, [service, barberId, date]);
 
   function goBack() {
     setError(null);
@@ -152,7 +155,10 @@ export function BookingWizard({ services, barbers }: Props) {
             Atrás
           </button>
         ) : (
-          <Link href="/" className="text-sm text-muted hover:text-silver-bright">
+          <Link
+            href="/"
+            className="text-sm text-muted hover:text-silver-bright"
+          >
             Salir
           </Link>
         )}
@@ -182,6 +188,17 @@ export function BookingWizard({ services, barbers }: Props) {
 
             {step === "date" ? (
               <DateStep
+                barbers={barbers}
+                preferredBarberId={barberId}
+                onSelectBarber={(id) => {
+                  if (id === barberId) return;
+                  setDate(null);
+                  setSlot(null);
+                  setDates([]);
+                  setSlots([]);
+                  setError(null);
+                  setBarberId(id);
+                }}
                 dates={dates}
                 selectedDate={date}
                 loading={loadingDates}

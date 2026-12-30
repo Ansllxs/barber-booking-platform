@@ -68,7 +68,9 @@ export async function getAvailableSlots(input: {
 
   const now = new Date();
   const todayYmd = dateYmdInTz(now);
-  const maxYmd = dateYmdInTz(addDays(toZonedTime(now, TIMEZONE), maxAdvanceDays));
+  const maxYmd = dateYmdInTz(
+    addDays(toZonedTime(now, TIMEZONE), maxAdvanceDays),
+  );
 
   if (dateYmd < todayYmd) {
     return [];
@@ -145,7 +147,7 @@ export async function getAvailableSlotsForBarbers(input: {
       return slots.map((slot) => ({
         ...slot,
         barberId: barber.id,
-        barberName: barber.name.split(" ")[0] ?? barber.name,
+        barberName: barber.name,
       }));
     }),
   );
@@ -184,7 +186,9 @@ export async function getBookableDates(input: {
   serviceId: string;
   daysAhead?: number;
 }): Promise<string[]> {
-  const settings = await prisma.settings.findUnique({ where: { id: "default" } });
+  const settings = await prisma.settings.findUnique({
+    where: { id: "default" },
+  });
   const maxDays = Math.min(
     input.daysAhead ?? settings?.maxAdvanceDays ?? 60,
     settings?.maxAdvanceDays ?? 60,

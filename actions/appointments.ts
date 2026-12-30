@@ -1,7 +1,10 @@
 "use server";
 
 import { headers } from "next/headers";
-import { availabilityQuerySchema, createAppointmentSchema } from "@/schemas/booking";
+import {
+  availabilityQuerySchema,
+  createAppointmentSchema,
+} from "@/schemas/booking";
 import {
   createAppointment,
   getDefaultBarber,
@@ -9,9 +12,7 @@ import {
   listActiveServices,
 } from "@/services/appointment.service";
 import {
-  getAvailableSlots,
   getAvailableSlotsForBarbers,
-  getBookableDates,
   getBookableDatesForBarbers,
 } from "@/services/availability.service";
 import { rateLimit } from "@/lib/rate-limit";
@@ -59,35 +60,40 @@ export async function getAvailabilityAction(input: {
 }): Promise<ActionResult<TimeSlot[]>> {
   const limited = rateLimit(await clientKey("availability"), 60, 60_000);
   if (!limited.success) {
-    return { success: false, error: "Demasiadas consultas. Espera un momento." };
+    return {
+      success: false,
+      error: "Demasiadas consultas. Espera un momento.",
+    };
   }
 
   try {
-    if (input.barberId) {
-      const parsed = availabilityQuerySchema.safeParse(input);
-      if (!parsed.success) {
-        return { success: false, error: "Datos de disponibilidad inválidos" };
-      }
-      const slots = await getAvailableSlots(parsed.data);
-      return { success: true, data: slots };
-    }
-
-    if (!input.serviceId || !/^\d{4}-\d{2}-\d{2}$/.test(input.date)) {
+    const parsed = availabilityQuerySchema
+      .partial({ barberId: true })
+      .safeParse(input);
+    if (!parsed.success) {
       return { success: false, error: "Datos de disponibilidad inválidos" };
     }
 
-    const barbers = await listActiveBarbers();
+    const { barberId, serviceId, date } = parsed.data;
+    const barbers = (await listActiveBarbers()).filter(
+      (barber) => !barberId || barber.id === barberId,
+    );
+    if (barberId && barbers.length === 0) {
+      return { success: false, error: "Ese barbero ya no está disponible." };
+    }
+
     const slots = await getAvailableSlotsForBarbers({
       barbers,
-      serviceId: input.serviceId,
-      date: input.date,
+      serviceId,
+      date,
     });
     return { success: true, data: slots };
   } catch (error) {
     console.error(error);
     return {
       success: false,
-      error: error instanceof Error ? error.message : "Error al cargar horarios",
+      error:
+        error instanceof Error ? error.message : "Error al cargar horarios",
     };
   }
 }
@@ -98,20 +104,20 @@ export async function getBookableDatesAction(input: {
 }): Promise<ActionResult<string[]>> {
   const limited = rateLimit(await clientKey("bookable-dates"), 30, 60_000);
   if (!limited.success) {
-    return { success: false, error: "Demasiadas consultas. Espera un momento." };
+    return {
+      success: false,
+      error: "Demasiadas consultas. Espera un momento.",
+    };
   }
 
   try {
-    if (input.barberId) {
-      const dates = await getBookableDates({
-        barberId: input.barberId,
-        serviceId: input.serviceId,
-        daysAhead: 21,
-      });
-      return { success: true, data: dates };
+    const barbers = (await listActiveBarbers()).filter(
+      (barber) => !input.barberId || barber.id === input.barberId,
+    );
+    if (input.barberId && barbers.length === 0) {
+      return { success: false, error: "Ese barbero ya no está disponible." };
     }
 
-    const barbers = await listActiveBarbers();
     const dates = await getBookableDatesForBarbers({
       barbers,
       serviceId: input.serviceId,
@@ -124,9 +130,7 @@ export async function getBookableDatesAction(input: {
   }
 }
 
-export async function createBookingAction(
-  input: unknown,
-): Promise<
+export async function createBookingAction(input: unknown): Promise<
   ActionResult<{
     id: string;
     customerName: string;
