@@ -6,6 +6,7 @@ import {
   todayYmd,
 } from "@/services/admin-appointments.service";
 import { listActiveServices } from "@/services/appointment.service";
+import { walkInOptions } from "@/services/walk-in.service";
 import { isValidYmd } from "@/utils/revenue";
 
 export const metadata = {
@@ -19,15 +20,15 @@ export default async function BarberAgenda({
 }: {
   searchParams: Promise<{ date?: string }>;
 }) {
-  const barber = await getBarberAccess();
-  if (!barber) redirect("/barberos/login");
+  if (!(await getBarberAccess())) redirect("/barberos/login");
 
   const query = (await searchParams).date;
   const date =
     typeof query === "string" && isValidYmd(query) ? query : todayYmd();
-  const [appointments, catalog] = await Promise.all([
-    getAppointmentsForDate(date, barber.id),
+  const [appointments, catalog, options] = await Promise.all([
+    getAppointmentsForDate(date, true),
     listActiveServices(),
+    walkInOptions(),
   ]);
 
   return (
@@ -35,7 +36,7 @@ export default async function BarberAgenda({
       <AdminDayBoard
         role="barber"
         date={date}
-        options={{ barbers: [barber] }}
+        options={options}
         services={catalog.map(({ id, name, priceCrc, durationMinutes }) => ({
           id,
           name,

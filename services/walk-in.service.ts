@@ -29,10 +29,8 @@ export async function walkInOptions() {
 
 export async function saveWalkIn(
   input: z.infer<typeof walkInSchema>,
-  barberId?: string,
+  activeBarbersOnly = false,
 ) {
-  if (barberId && input.barberId !== barberId)
-    throw new AdminAppointmentError("Barbero no autorizado.");
   const startAt = fromZonedTime(
     input.date + "T" + input.time + ":00",
     BUSINESS.timezone,
@@ -46,11 +44,14 @@ export async function saveWalkIn(
   const id = "walkin-" + input.id;
   return prisma.$transaction(
     async (tx) => {
-      const previous = await tx.appointment.findUnique({ where: { id } });
+      const previous = await tx.appointment.findUnique({
+        where: { id },
+        include: { barber: { select: { isActive: true } } },
+      });
       if (input.version) {
         if (
           !previous ||
-          (barberId && previous.barberId !== barberId) ||
+          (activeBarbersOnly && !previous.barber.isActive) ||
           previous.source !== "ADMIN" ||
           previous.status !== "COMPLETED" ||
           previous.updatedAt.toISOString() !== input.version ||
@@ -73,7 +74,8 @@ export async function saveWalkIn(
         !service ||
         !barber ||
         (!service.isActive && previous?.serviceId !== service.id) ||
-        (!barber.isActive && previous?.barberId !== barber.id)
+        (!barber.isActive &&
+          (activeBarbersOnly || previous?.barberId !== barber.id))
       )
         throw new AdminAppointmentError(
           "El servicio o barbero no está disponible.",

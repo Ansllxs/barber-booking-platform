@@ -9,13 +9,14 @@ export const metadata = {
 };
 export const dynamic = "force-dynamic";
 
-export default async function BarberHoursPage() {
-  const access = await getBarberAccess();
-  if (!access) redirect("/barberos/login");
-  const { barber, barbers, days } = await getAdminBusinessHours(
-    access.id,
-    true,
-  );
+export default async function BarberHoursPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ barber?: string }>;
+}) {
+  if (!(await getBarberAccess())) redirect("/barberos/login");
+  const { barber: requested } = await searchParams;
+  const { barber, barbers, days } = await getAdminBusinessHours(requested);
   return (
     <main className="bg-luxury min-h-dvh">
       <AdminHoursPanel

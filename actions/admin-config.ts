@@ -13,10 +13,8 @@ import {
 } from "@/services/admin-config.service";
 import type { ActionResult } from "@/types/booking";
 
-async function configurationAccess(): Promise<{ barberId?: string } | null> {
-  if (await isAdminAuthenticated()) return {};
-  const barber = await getBarberAccess();
-  return barber ? { barberId: barber.id } : null;
+async function canEditConfiguration() {
+  return (await isAdminAuthenticated()) || (await getBarberAccess());
 }
 
 function revalidatePublic() {
@@ -33,7 +31,7 @@ function revalidatePublic() {
 export async function getAdminServicesAction(): Promise<
   ActionResult<Awaited<ReturnType<typeof listAdminServices>>>
 > {
-  if (!(await configurationAccess()))
+  if (!(await canEditConfiguration()))
     return { success: false, error: "No autorizado" };
   try {
     const data = await listAdminServices();
@@ -54,7 +52,7 @@ export async function saveAdminServiceAction(input: {
   isActive: boolean;
   sortOrder: number;
 }): Promise<ActionResult<{ id: string }>> {
-  if (!(await configurationAccess()))
+  if (!(await canEditConfiguration()))
     return { success: false, error: "No autorizado" };
 
   try {
@@ -89,7 +87,7 @@ export async function toggleServiceActiveAction(input: {
   id: string;
   isActive: boolean;
 }): Promise<ActionResult<{ id: string }>> {
-  if (!(await configurationAccess()))
+  if (!(await canEditConfiguration()))
     return { success: false, error: "No autorizado" };
 
   try {
@@ -105,14 +103,10 @@ export async function toggleServiceActiveAction(input: {
 export async function getAdminHoursAction(
   barberId?: string,
 ): Promise<ActionResult<Awaited<ReturnType<typeof getAdminBusinessHours>>>> {
-  const access = await configurationAccess();
-  if (!access || (access.barberId && barberId && access.barberId !== barberId))
+  if (!(await canEditConfiguration()))
     return { success: false, error: "No autorizado" };
   try {
-    const data = await getAdminBusinessHours(
-      access.barberId ?? barberId,
-      Boolean(access.barberId),
-    );
+    const data = await getAdminBusinessHours(barberId);
     return { success: true, data };
   } catch (error) {
     console.error(error);
@@ -124,12 +118,10 @@ export async function saveAdminHoursAction(
   days: DayHoursInput[],
   barberId: string,
 ): Promise<ActionResult<{ ok: true }>> {
-  const access = await configurationAccess();
   if (
-    !access ||
+    !(await canEditConfiguration()) ||
     typeof barberId !== "string" ||
-    !barberId ||
-    (access.barberId && access.barberId !== barberId)
+    !barberId
   )
     return { success: false, error: "No autorizado" };
 

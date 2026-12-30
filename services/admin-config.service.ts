@@ -134,18 +134,8 @@ function assertTime(value: string, label: string) {
   }
 }
 
-export async function getAdminBusinessHours(
-  barberId?: string,
-  onlyThisBarber = false,
-) {
-  const barbers = onlyThisBarber
-    ? barberId
-      ? await prisma.barber.findMany({
-          where: { id: barberId, isActive: true },
-          select: { id: true, name: true, slug: true },
-        })
-      : []
-    : await listAdminBarbers();
+export async function getAdminBusinessHours(barberId?: string) {
+  const barbers = await listAdminBarbers();
   if (barbers.length === 0) throw new Error("No hay barbero configurado");
 
   const barber =

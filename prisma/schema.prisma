@@ -65,6 +65,7 @@ model Barber {
   phone        String?
   bio          String?
   avatarUrl    String?
+  // Legacy field from migration 02, no longer used by the shared panel.
   accessPinHash String?
   isActive     Boolean         @default(true)
   sortOrder    Int             @default(0)

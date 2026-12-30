@@ -28,7 +28,6 @@ export function AddBarberForm() {
         try {
           const result = await createAdminBarberAction({
             name: data.get("name"),
-            pin: data.get("pin"),
           });
           if (!result.success) {
             setError(result.error);
@@ -47,7 +46,7 @@ export function AddBarberForm() {
       <h2 className="font-display text-2xl text-silver-bright">
         Agregar nuevo barbero
       </h2>
-      <fieldset disabled={pending} className="grid gap-4 sm:grid-cols-2">
+      <fieldset disabled={pending} className="max-w-lg">
         <label className="space-y-1.5 text-sm text-silver">
           Nombre
           <input
@@ -58,24 +57,10 @@ export function AddBarberForm() {
             className={field}
           />
         </label>
-        <label className="space-y-1.5 text-sm text-silver">
-          PIN del barbero
-          <input
-            name="pin"
-            type="password"
-            inputMode="numeric"
-            pattern="[0-9]{4}"
-            autoComplete="new-password"
-            minLength={4}
-            maxLength={4}
-            required
-            className={field}
-          />
-        </label>
       </fieldset>
       <p className="text-sm text-muted">
-        Usá cuatro dígitos. Después de crear el perfil, configurá su horario
-        para habilitar las reservas.
+        Después de agregar al barbero, configurá su horario para habilitar las
+        reservas.
       </p>
       <button
         type="submit"

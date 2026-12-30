@@ -351,9 +351,7 @@ export function AdminDayBoard({
                       </>
                     )}
                   </p>
-                  <p className="mt-1 text-sm text-silver">
-                    {appt.barber.name.split(" ")[0] ?? appt.barber.name}
-                  </p>
+                  <p className="mt-1 text-sm text-silver">{appt.barber.name}</p>
                   {manual && (
                     <p className="mt-1 text-xs text-silver">
                       Servicio manual · Sin cita

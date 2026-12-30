@@ -9,14 +9,11 @@ import { cn } from "@/lib/utils";
 
 export function AdminPinLogin({
   role = "admin",
-  profiles = [],
 }: {
   role?: "admin" | "barber";
-  profiles?: { id: string; name: string }[];
 }) {
   const length = 4;
   const router = useRouter();
-  const [profileId, setProfileId] = useState(profiles[0]?.id ?? "");
   const [pin, setPin] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
@@ -28,11 +25,7 @@ export function AdminPinLogin({
     setError(null);
     startTransition(async () => {
       try {
-        const result = await adminLoginAction(
-          value,
-          role,
-          profileId || undefined,
-        );
+        const result = await adminLoginAction(value, role);
         if (!result.success) {
           setError(result.error);
           setPin("");
@@ -87,28 +80,6 @@ export function AdminPinLogin({
             </p>
           </div>
         </div>
-
-        {role === "barber" && profiles.length > 1 && (
-          <label className="block space-y-2 text-sm text-silver">
-            Barbero
-            <select
-              value={profileId}
-              disabled={pending}
-              onChange={(event) => {
-                setProfileId(event.target.value);
-                setPin("");
-                setError(null);
-              }}
-              className="min-h-12 w-full border border-border bg-surface px-3 text-foreground"
-            >
-              {profiles.map((profile) => (
-                <option key={profile.id} value={profile.id}>
-                  {profile.name}
-                </option>
-              ))}
-            </select>
-          </label>
-        )}
 
         <div className="flex justify-center gap-3">
           {Array.from({ length }).map((_, i) => (

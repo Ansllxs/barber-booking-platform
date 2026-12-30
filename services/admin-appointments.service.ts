@@ -19,13 +19,13 @@ export function todayYmd(): string {
 
 export async function getAppointmentsForDate(
   dateYmd: string,
-  barberId?: string,
+  activeBarbersOnly = false,
 ) {
   const { dayStart, dayEnd } = dayBounds(dateYmd);
 
   return prisma.appointment.findMany({
     where: {
-      barberId,
+      barber: activeBarbersOnly ? { isActive: true } : undefined,
       startAt: { gte: dayStart, lte: dayEnd },
       status: { not: "CANCELLED" },
     },
@@ -66,15 +66,16 @@ export async function getAdminDayStats(dateYmd: string) {
 export async function updateAppointmentStatus(
   id: string,
   status: "CONFIRMED" | "COMPLETED" | "CANCELLED" | "NO_SHOW",
-  barberId?: string,
+  activeBarbersOnly = false,
 ) {
   const manual = id.startsWith("walkin-");
   if (manual && status !== "CANCELLED")
     throw new AdminAppointmentError("Usa el editor de servicios manuales.");
+  const barber = activeBarbersOnly ? { isActive: true } : undefined;
   return prisma.appointment.update({
     where: manual
-      ? { id, barberId, source: "ADMIN", status: "COMPLETED" }
-      : { id, barberId },
+      ? { id, barber, source: "ADMIN", status: "COMPLETED" }
+      : { id, barber },
     data: {
       status,
       cancellationReason:
@@ -92,11 +93,11 @@ export async function updateAppointmentStatus(
 export async function updateAppointmentNotes(
   id: string,
   notes: string | null,
-  barberId?: string,
+  activeBarbersOnly = false,
 ) {
   const trimmed = notes?.trim() || null;
   return prisma.appointment.update({
-    where: { id, barberId },
+    where: { id, barber: activeBarbersOnly ? { isActive: true } : undefined },
     data: { notes: trimmed },
     select: { id: true, notes: true },
   });
@@ -112,12 +113,15 @@ export async function changeAppointmentService(
     expectedPriceCrc: number;
     historicalPriceCrc?: number;
   },
-  barberId?: string,
+  activeBarbersOnly = false,
 ) {
   return prisma.$transaction(
     async (tx) => {
       const appointment = await tx.appointment.findUnique({
-        where: { id: input.id, barberId },
+        where: {
+          id: input.id,
+          barber: activeBarbersOnly ? { isActive: true } : undefined,
+        },
       });
       if (
         !appointment ||
@@ -149,7 +153,7 @@ export async function changeAppointmentService(
       if (
         appointment.priceEstimated &&
         input.historicalPriceCrc === undefined &&
-        (!barberId || service.id === appointment.serviceId)
+        (!activeBarbersOnly || service.id === appointment.serviceId)
       ) {
         throw new AdminAppointmentError(
           "Confirma el precio histórico antes de guardar.",

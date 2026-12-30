@@ -10,7 +10,7 @@ import {
   createAdminSession,
   verifyAdminSession,
 } from "@/lib/admin-session";
-import { authenticateBarber, getBarberAccess } from "@/lib/barber-access";
+import { getBarberAccess } from "@/lib/barber-access";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
@@ -29,10 +29,9 @@ import type { ActionResult } from "@/types/booking";
 
 const BARBER_PIN = "0000";
 
-async function getAgendaAccess(): Promise<{ barberId?: string } | null> {
-  if (await isAdminAuthenticated()) return {};
-  const barber = await getBarberAccess();
-  return barber ? { barberId: barber.id } : null;
+async function getAgendaAccess(): Promise<PanelRole | null> {
+  if (await isAdminAuthenticated()) return "admin";
+  return (await getBarberAccess()) ? "barber" : null;
 }
 
 export async function isAdminAuthenticated(): Promise<boolean> {
@@ -49,7 +48,6 @@ export async function requireAdmin() {
 export async function adminLoginAction(
   pin: string,
   role: PanelRole = "admin",
-  barberId?: string,
 ): Promise<ActionResult<{ ok: true }>> {
   if (role !== "admin" && role !== "barber")
     return { success: false, error: "Acceso inválido" };
@@ -61,14 +59,11 @@ export async function adminLoginAction(
   if (typeof pin !== "string" || !/^\d{4}$/.test(pin.trim())) {
     return { success: false, error: "PIN incorrecto" };
   }
-  let profileId: string | undefined;
   let session: string;
   try {
     if (role === "barber") {
-      const profile = await authenticateBarber(pin.trim(), barberId);
-      if (!profile)
-        return { success: false, error: "PIN o barbero incorrecto" };
-      profileId = profile.id;
+      if (pin.trim() !== BARBER_PIN)
+        return { success: false, error: "PIN incorrecto" };
     } else {
       const expected = process.env.COELI_ADMIN_PIN?.trim();
       if (!expected || !/^\d{4}$/.test(expected) || expected === BARBER_PIN) {
@@ -80,7 +75,7 @@ export async function adminLoginAction(
       if (pin.trim() !== expected)
         return { success: false, error: "PIN incorrecto" };
     }
-    session = await createAdminSession(Date.now(), role, profileId);
+    session = await createAdminSession(Date.now(), role);
   } catch {
     return {
       success: false,
@@ -95,13 +90,12 @@ export async function adminLoginAction(
     path: "/",
     maxAge: SESSION_AGE_SECONDS,
   };
-  if (profileId) {
+  jar.delete(BARBER_PROFILE_COOKIE);
+  if (role === "barber") {
     jar.delete(ADMIN_COOKIE);
-    jar.set(BARBER_PROFILE_COOKIE, profileId, sessionOptions);
     jar.set(BARBER_COOKIE, session, sessionOptions);
   } else {
     jar.delete(BARBER_COOKIE);
-    jar.delete(BARBER_PROFILE_COOKIE);
     jar.set(ADMIN_COOKIE, session, sessionOptions);
   }
 
@@ -152,7 +146,7 @@ export async function setAppointmentStatusAction(input: {
     const updated = await updateAppointmentStatus(
       input.id,
       input.status,
-      access.barberId,
+      access === "barber",
     );
 
     // Al cancelar (u otros cambios), refrescar panel y flujo público de reserva
@@ -185,7 +179,7 @@ export async function setAppointmentNotesAction(input: {
     const updated = await updateAppointmentNotes(
       input.id,
       notes,
-      access.barberId,
+      access === "barber",
     );
     revalidatePath("/admin");
     revalidatePath("/barberos");
@@ -255,10 +249,10 @@ export async function changeAppointmentServiceAction(
     return { success: false, error: "Servicio o precio inválido" };
   try {
     const updated = await changeAppointmentService(
-      access.barberId
+      access === "barber"
         ? { ...parsed.data, historicalPriceCrc: undefined }
         : parsed.data,
-      access.barberId,
+      access === "barber",
     );
     revalidatePath("/admin");
     revalidatePath("/barberos");
@@ -287,7 +281,7 @@ export async function saveWalkInAction(
   if (!parsed.success)
     return { success: false, error: "Revisa los datos del servicio manual." };
   try {
-    const saved = await saveWalkIn(parsed.data, access.barberId);
+    const saved = await saveWalkIn(parsed.data, access === "barber");
     revalidatePath("/admin");
     revalidatePath("/barberos");
     revalidatePath("/admin/ingresos");

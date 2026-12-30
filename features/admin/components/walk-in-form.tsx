@@ -46,7 +46,8 @@ export function WalkInForm({
   const [open, setOpen] = useState(false);
   const [name, setName] = useState("");
   const [serviceId, setServiceId] = useState(services[0]?.id ?? "");
-  const [barberId, setBarberId] = useState(barbers[0]?.id ?? "");
+  const singleBarberId = barbers.length === 1 ? barbers[0].id : "";
+  const [barberId, setBarberId] = useState(singleBarberId);
   const [time, setTime] = useState("");
   const [id, setId] = useState("");
   const [saving, setSaving] = useState(false);
@@ -60,7 +61,7 @@ export function WalkInForm({
     setId(record ? record.id.slice(7) : crypto.randomUUID());
     setNotes(record?.notes ?? "");
     setServiceId(record?.service.id ?? services[0]?.id ?? "");
-    setBarberId(record?.barberId ?? barbers[0]?.id ?? "");
+    setBarberId(record?.barberId ?? singleBarberId);
 
     setTime(
       record
@@ -184,6 +185,9 @@ export function WalkInForm({
             disabled={saving}
             onChange={(e) => setBarberId(e.target.value)}
           >
+            <option value="" disabled>
+              Elegí quién atendió
+            </option>
             {barbers.map((b) => (
               <option key={b.id} value={b.id}>
                 {b.name}
