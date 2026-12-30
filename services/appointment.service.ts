@@ -44,6 +44,14 @@ export async function createAppointment(
   });
 
   return prisma.$transaction(async (tx) => {
+    const barber = await tx.barber.findFirst({
+      where: { id: input.barberId, isActive: true },
+      select: { id: true },
+    });
+    if (!barber) {
+      throw new Error("Ese barbero ya no está disponible. Elige otro.");
+    }
+
     const service = await tx.service.findFirst({
       where: { id: input.serviceId, isActive: true },
       select: { priceCrc: true, durationMinutes: true },

@@ -2,6 +2,7 @@ import Link from "next/link";
 import { requireAdmin } from "@/actions/admin";
 import { AddBarberForm } from "@/features/admin/components/add-barber-form";
 import { AdminNav } from "@/features/admin/components/admin-nav";
+import { RemoveBarberButton } from "@/features/admin/components/remove-barber-button";
 import { listAdminBarbers } from "@/services/admin-config.service";
 
 export const metadata = {
@@ -25,21 +26,27 @@ export default async function AdminBarbersPage() {
           >
             Barberos activos
           </h2>
-          <ul className="divide-y divide-border border border-border bg-surface">
+          {barbers.length === 0 && (
+            <p className="text-sm text-muted">No hay barberos activos.</p>
+          )}
+          <ul className="divide-y divide-border border border-border bg-surface empty:hidden">
             {barbers.map((barber) => (
               <li
                 key={barber.id}
                 className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 text-silver"
               >
                 <span>{barber.name}</span>
-                <Link
-                  className="text-sm text-gold underline"
-                  href={
-                    "/admin/horarios?barber=" + encodeURIComponent(barber.id)
-                  }
-                >
-                  Ver horario
-                </Link>
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+                  <Link
+                    className="text-sm text-gold underline"
+                    href={
+                      "/admin/horarios?barber=" + encodeURIComponent(barber.id)
+                    }
+                  >
+                    Ver horario
+                  </Link>
+                  <RemoveBarberButton id={barber.id} name={barber.name} />
+                </div>
               </li>
             ))}
           </ul>

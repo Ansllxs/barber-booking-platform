@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { isAdminAuthenticated } from "@/actions/admin";
 import { prisma } from "@/lib/prisma";
+import { deactivateBarber } from "@/services/admin-barbers.service";
 import type { ActionResult } from "@/types/booking";
 
 const newBarberSchema = z.object({
@@ -55,6 +56,38 @@ export async function createAdminBarberAction(
     return {
       success: false,
       error: "No se pudo agregar el barbero. Intentá de nuevo.",
+    };
+  }
+}
+
+export async function deactivateAdminBarberAction(
+  input: unknown,
+): Promise<ActionResult<{ id: string }>> {
+  if (!(await isAdminAuthenticated()))
+    return { success: false, error: "No autorizado" };
+
+  const result = z.string().trim().min(1).max(128).safeParse(input);
+  if (!result.success)
+    return { success: false, error: "Seleccioná un barbero válido." };
+
+  try {
+    const outcome = await deactivateBarber(result.data);
+    if (outcome.success) {
+      revalidatePath("/admin/barberos");
+      revalidatePath("/admin/horarios");
+      revalidatePath("/barberos");
+      revalidatePath("/barberos/horarios");
+      revalidatePath("/reservar");
+    }
+    return outcome;
+  } catch (error) {
+    console.error(
+      "No se pudo desactivar el perfil de barbero",
+      error instanceof Error ? error.name : "Error desconocido",
+    );
+    return {
+      success: false,
+      error: "No se pudo eliminar el barbero. Actualizá la página e intentá de nuevo.",
     };
   }
 }

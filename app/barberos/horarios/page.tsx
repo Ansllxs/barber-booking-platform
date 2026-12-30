@@ -21,7 +21,7 @@ export default async function BarberHoursPage({
     <main className="bg-luxury min-h-dvh">
       <AdminHoursPanel
         role="barber"
-        selectedBarberId={barber.id}
+        selectedBarberId={barber?.id ?? null}
         barbers={barbers}
         initialDays={days}
       />

@@ -23,7 +23,7 @@ export default async function AdminHoursPage({ searchParams }: Props) {
     <main className="bg-luxury min-h-dvh">
       <AdminHoursPanel
         barbers={barbers}
-        selectedBarberId={barber.id}
+        selectedBarberId={barber?.id ?? null}
         initialDays={days}
       />
     </main>

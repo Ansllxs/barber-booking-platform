@@ -71,7 +71,7 @@ export function AdminHoursPanel({
 }: {
   role?: "admin" | "barber";
   barbers: BarberOption[];
-  selectedBarberId: string;
+  selectedBarberId: string | null;
   initialDays: DayHoursInput[];
 }) {
   const router = useRouter();
@@ -120,6 +120,7 @@ export function AdminHoursPanel({
   }
 
   function save() {
+    if (!barberId) return;
     setError(null);
     setMessage(null);
     startTransition(() => {
@@ -132,6 +133,15 @@ export function AdminHoursPanel({
         router.refresh();
       });
     });
+  }
+
+  if (!selectedBarber) {
+    return (
+      <div className="mx-auto w-full max-w-5xl px-5 py-5 md:px-8 md:py-6">
+        <AdminNav role={role} subtitle="Horarios" />
+        <p className="mt-4 text-sm text-muted">No hay barberos activos.</p>
+      </div>
+    );
   }
 
   return (
@@ -166,7 +176,7 @@ export function AdminHoursPanel({
         <p className="mt-4 text-sm text-muted">
           Editá el horario de{" "}
           <span className="text-silver">
-            {selectedBarber?.name ?? "barbero"}
+            {selectedBarber.name}
           </span>
           . Ejemplo: 09:00–12:00 y 13:00–20:00.
         </p>
