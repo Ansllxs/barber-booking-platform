@@ -47,8 +47,10 @@ const emptyDraft = (sortOrder = 10): Draft => ({
 });
 
 export function AdminServicesPanel({
+  role = "admin",
   services,
 }: {
+  role?: "admin" | "barber";
   services: AdminServiceRow[];
 }) {
   const router = useRouter();
@@ -129,7 +131,10 @@ export function AdminServicesPanel({
   return (
     <div className="bg-luxury min-h-dvh">
       <div className="mx-auto w-full max-w-5xl px-5 py-5 md:px-8 md:py-6">
-        <AdminNav subtitle="Precios, duración y qué incluye cada servicio" />
+        <AdminNav
+          role={role}
+          subtitle="Precios, duración y qué incluye cada servicio"
+        />
 
         <div className="mt-5 flex flex-wrap items-center justify-between gap-3">
           <p className="text-sm text-muted">{services.length} servicios</p>

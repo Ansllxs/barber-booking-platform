@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useRef, useState, useTransition } from "react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Delete } from "lucide-react";
 import { adminLoginAction } from "@/actions/admin";
@@ -10,11 +9,14 @@ import { cn } from "@/lib/utils";
 
 export function AdminPinLogin({
   role = "admin",
+  profiles = [],
 }: {
   role?: "admin" | "barber";
+  profiles?: { id: string; name: string }[];
 }) {
   const length = 4;
   const router = useRouter();
+  const [profileId, setProfileId] = useState(profiles[0]?.id ?? "");
   const [pin, setPin] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
@@ -24,9 +26,13 @@ export function AdminPinLogin({
     if (submitting.current || value.length !== length) return;
     submitting.current = true;
     setError(null);
-    startTransition(() => {
-      void adminLoginAction(value, role).then((result) => {
-        submitting.current = false;
+    startTransition(async () => {
+      try {
+        const result = await adminLoginAction(
+          value,
+          role,
+          profileId || undefined,
+        );
         if (!result.success) {
           setError(result.error);
           setPin("");
@@ -34,7 +40,12 @@ export function AdminPinLogin({
         }
         router.replace(role === "admin" ? "/admin" : "/barberos");
         router.refresh();
-      });
+      } catch {
+        setError("No se pudo iniciar sesión. Intentá de nuevo.");
+        setPin("");
+      } finally {
+        submitting.current = false;
+      }
     });
   }
 
@@ -74,16 +85,30 @@ export function AdminPinLogin({
             <p className="mt-2 text-sm text-muted">
               Ingresá el PIN de {length} dígitos
             </p>
-            <Link
-              className="mt-3 inline-block text-sm text-gold hover:underline"
-              href={role === "admin" ? "/barberos/login" : "/admin/login"}
-            >
-              {role === "admin"
-                ? "Ir al acceso de barberos"
-                : "Ir al acceso de administración"}
-            </Link>
           </div>
         </div>
+
+        {role === "barber" && profiles.length > 1 && (
+          <label className="block space-y-2 text-sm text-silver">
+            Barbero
+            <select
+              value={profileId}
+              disabled={pending}
+              onChange={(event) => {
+                setProfileId(event.target.value);
+                setPin("");
+                setError(null);
+              }}
+              className="min-h-12 w-full border border-border bg-surface px-3 text-foreground"
+            >
+              {profiles.map((profile) => (
+                <option key={profile.id} value={profile.id}>
+                  {profile.name}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
 
         <div className="flex justify-center gap-3">
           {Array.from({ length }).map((_, i) => (

@@ -64,10 +64,12 @@ function TimeSelect({
 type BarberOption = { id: string; name: string; slug: string };
 
 export function AdminHoursPanel({
+  role = "admin",
   barbers,
   selectedBarberId,
   initialDays,
 }: {
+  role?: "admin" | "barber";
   barbers: BarberOption[];
   selectedBarberId: string;
   initialDays: DayHoursInput[];
@@ -110,7 +112,9 @@ export function AdminHoursPanel({
           return;
         }
         setDays(result.data.days);
-        router.replace(`/admin/horarios?barber=${nextId}`);
+        router.replace(
+          `/${role === "barber" ? "barberos" : "admin"}/horarios?barber=${nextId}`,
+        );
       });
     });
   }
@@ -133,9 +137,7 @@ export function AdminHoursPanel({
   return (
     <div className="bg-luxury min-h-dvh">
       <div className="mx-auto w-full max-w-5xl px-5 py-5 md:px-8 md:py-6">
-        <AdminNav
-          subtitle={`Horarios · mañana y tarde`}
-        />
+        <AdminNav role={role} subtitle={`Horarios · mañana y tarde`} />
 
         {barbers.length > 1 ? (
           <div className="mt-4 grid grid-cols-2 gap-2">

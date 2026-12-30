@@ -1,3 +1,5 @@
+import { redirect } from "next/navigation";
+import { getBarberAccess, listBarberLoginProfiles } from "@/lib/barber-access";
 import { AdminPinLogin } from "@/features/admin/components/admin-pin-login";
 
 export const metadata = {
@@ -5,6 +7,11 @@ export const metadata = {
   robots: { index: false, follow: false },
 };
 
-export default function BarberLoginPage() {
-  return <AdminPinLogin role="barber" />;
+export const dynamic = "force-dynamic";
+
+export default async function BarberLoginPage() {
+  if (await getBarberAccess()) redirect("/barberos");
+  return (
+    <AdminPinLogin role="barber" profiles={await listBarberLoginProfiles()} />
+  );
 }

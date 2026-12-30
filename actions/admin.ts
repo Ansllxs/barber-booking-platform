@@ -4,12 +4,13 @@ import { saveWalkIn, walkInSchema } from "@/services/walk-in.service";
 import {
   ADMIN_COOKIE,
   BARBER_COOKIE,
+  BARBER_PROFILE_COOKIE,
   type PanelRole,
   SESSION_AGE_SECONDS,
   createAdminSession,
   verifyAdminSession,
 } from "@/lib/admin-session";
-import { getBarberAccess, getBarberPanelProfile } from "@/lib/barber-access";
+import { authenticateBarber, getBarberAccess } from "@/lib/barber-access";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
@@ -48,6 +49,7 @@ export async function requireAdmin() {
 export async function adminLoginAction(
   pin: string,
   role: PanelRole = "admin",
+  barberId?: string,
 ): Promise<ActionResult<{ ok: true }>> {
   if (role !== "admin" && role !== "barber")
     return { success: false, error: "Acceso inválido" };
@@ -56,43 +58,52 @@ export async function adminLoginAction(
     return { success: false, error: "Demasiados intentos. Espera un minuto." };
   }
 
-  const expected =
-    role === "barber" ? BARBER_PIN : process.env.COELI_ADMIN_PIN?.trim();
-  if (
-    !expected ||
-    (role === "admin" && (!/^\d{4}$/.test(expected) || expected === BARBER_PIN))
-  )
-    return {
-      success: false,
-      error: "El acceso administrativo no está configurado.",
-    };
-  if (typeof pin !== "string" || pin.trim() !== expected) {
+  if (typeof pin !== "string" || !/^\d{4}$/.test(pin.trim())) {
     return { success: false, error: "PIN incorrecto" };
   }
-
+  let profileId: string | undefined;
   let session: string;
   try {
-    if (role === "barber" && !(await getBarberPanelProfile()))
-      return {
-        success: false,
-        error: "La administración debe asignar un barbero a este acceso.",
-      };
-    session = await createAdminSession(Date.now(), role);
+    if (role === "barber") {
+      const profile = await authenticateBarber(pin.trim(), barberId);
+      if (!profile)
+        return { success: false, error: "PIN o barbero incorrecto" };
+      profileId = profile.id;
+    } else {
+      const expected = process.env.COELI_ADMIN_PIN?.trim();
+      if (!expected || !/^\d{4}$/.test(expected) || expected === BARBER_PIN) {
+        return {
+          success: false,
+          error: "El acceso administrativo no está configurado.",
+        };
+      }
+      if (pin.trim() !== expected)
+        return { success: false, error: "PIN incorrecto" };
+    }
+    session = await createAdminSession(Date.now(), role, profileId);
   } catch {
     return {
       success: false,
-      error: "El acceso administrativo no está configurado.",
+      error: "No se pudo iniciar sesión. Intentá de nuevo.",
     };
   }
   const jar = await cookies();
-  jar.delete(role === "barber" ? ADMIN_COOKIE : BARBER_COOKIE);
-  jar.set(role === "barber" ? BARBER_COOKIE : ADMIN_COOKIE, session, {
+  const sessionOptions = {
     httpOnly: true,
-    sameSite: "lax",
+    sameSite: "lax" as const,
     secure: process.env.NODE_ENV === "production",
     path: "/",
-    maxAge: SESSION_AGE_SECONDS, // 30 days — tablet stays logged in
-  });
+    maxAge: SESSION_AGE_SECONDS,
+  };
+  if (profileId) {
+    jar.delete(ADMIN_COOKIE);
+    jar.set(BARBER_PROFILE_COOKIE, profileId, sessionOptions);
+    jar.set(BARBER_COOKIE, session, sessionOptions);
+  } else {
+    jar.delete(BARBER_COOKIE);
+    jar.delete(BARBER_PROFILE_COOKIE);
+    jar.set(ADMIN_COOKIE, session, sessionOptions);
+  }
 
   return { success: true, data: { ok: true } };
 }
@@ -106,6 +117,7 @@ export async function adminLogoutAction() {
 export async function barberLogoutAction() {
   const jar = await cookies();
   jar.delete(BARBER_COOKIE);
+  jar.delete(BARBER_PROFILE_COOKIE);
   redirect("/barberos/login");
 }
 

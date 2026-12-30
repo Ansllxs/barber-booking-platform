@@ -13,7 +13,7 @@ function slugify(input: string): string {
 }
 
 async function uniqueServiceSlug(base: string, excludeId?: string) {
-  let slug = slugify(base) || "servicio";
+  const slug = slugify(base) || "servicio";
   let n = 0;
   while (true) {
     const candidate = n === 0 ? slug : `${slug}-${n}`;
@@ -134,8 +134,18 @@ function assertTime(value: string, label: string) {
   }
 }
 
-export async function getAdminBusinessHours(barberId?: string) {
-  const barbers = await listAdminBarbers();
+export async function getAdminBusinessHours(
+  barberId?: string,
+  onlyThisBarber = false,
+) {
+  const barbers = onlyThisBarber
+    ? barberId
+      ? await prisma.barber.findMany({
+          where: { id: barberId, isActive: true },
+          select: { id: true, name: true, slug: true },
+        })
+      : []
+    : await listAdminBarbers();
   if (barbers.length === 0) throw new Error("No hay barbero configurado");
 
   const barber =
@@ -224,7 +234,9 @@ export async function saveAdminBusinessHours(
       throw new Error("La tarde debe abrir antes de cerrar");
     }
     if (day.morningClose > day.afternoonOpen) {
-      throw new Error("El almuerzo queda mal: la mañana se solapa con la tarde");
+      throw new Error(
+        "El almuerzo queda mal: la mañana se solapa con la tarde",
+      );
     }
 
     payload.push(

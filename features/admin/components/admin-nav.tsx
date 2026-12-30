@@ -9,7 +9,14 @@ import { cn } from "@/lib/utils";
 const LINKS = [
   { href: "/admin/servicios", label: "Servicios" },
   { href: "/admin/horarios", label: "Horarios" },
+  { href: "/admin/barberos", label: "Barberos" },
   { href: "/admin/ingresos", label: "Ingresos" },
+] as const;
+
+const BARBER_LINKS = [
+  { href: "/barberos", label: "Agenda" },
+  { href: "/barberos/servicios", label: "Servicios" },
+  { href: "/barberos/horarios", label: "Horarios" },
 ] as const;
 
 export function AdminNav({
@@ -20,6 +27,7 @@ export function AdminNav({
   role?: "admin" | "barber";
 }) {
   const pathname = usePathname();
+  const links = role === "barber" ? BARBER_LINKS : LINKS;
 
   return (
     <header className="border-b border-border/70 pb-4">
@@ -45,27 +53,28 @@ export function AdminNav({
         </form>
       </div>
 
-      {role === "admin" && (
-        <nav className="mt-4 grid grid-cols-2 gap-2 sm:flex">
-          {LINKS.map((link) => {
-            const active = pathname.startsWith(link.href);
-            return (
-              <Link
-                key={link.href}
-                href={link.href}
-                className={cn(
-                  "inline-flex min-h-11 shrink-0 items-center justify-center border px-4 text-sm",
-                  active
-                    ? "border-silver/50 bg-surface text-silver-bright"
-                    : "border-border bg-transparent text-muted hover:text-silver",
-                )}
-              >
-                {link.label}
-              </Link>
-            );
-          })}
-        </nav>
-      )}
+      <nav className="mt-4 grid grid-cols-2 gap-2 sm:flex">
+        {links.map((link) => {
+          const active =
+            link.href === "/barberos"
+              ? pathname === link.href
+              : pathname.startsWith(link.href);
+          return (
+            <Link
+              key={link.href}
+              href={link.href}
+              className={cn(
+                "inline-flex min-h-11 shrink-0 items-center justify-center border px-4 text-sm",
+                active
+                  ? "border-silver/50 bg-surface text-silver-bright"
+                  : "border-border bg-transparent text-muted hover:text-silver",
+              )}
+            >
+              {link.label}
+            </Link>
+          );
+        })}
+      </nav>
     </header>
   );
 }

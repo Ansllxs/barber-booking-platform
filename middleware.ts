@@ -4,6 +4,9 @@ import { updateSession } from "@/lib/supabase/middleware";
 import {
   ADMIN_COOKIE,
   BARBER_COOKIE,
+  BARBER_PROFILE_COOKIE,
+  SESSION_AGE_SECONDS,
+  createAdminSession,
   verifyAdminSession,
 } from "@/lib/admin-session";
 
@@ -23,11 +26,14 @@ export async function middleware(request: NextRequest) {
   if (isBarber || (isAdmin && !supabaseConfigured)) {
     const path = isBarber ? "/barberos" : "/admin";
     const login = isBarber ? pathname === "/barberos/login" : isAdminLogin;
-    const authed = await verifyAdminSession(
-      request.cookies.get(isBarber ? BARBER_COOKIE : ADMIN_COOKIE)?.value,
-      Date.now(),
-      isBarber ? "barber" : "admin",
-    );
+    const cookie = isBarber ? BARBER_COOKIE : ADMIN_COOKIE;
+    const role = isBarber ? "barber" : "admin";
+    const session = request.cookies.get(cookie)?.value;
+    const profileId = isBarber
+      ? request.cookies.get(BARBER_PROFILE_COOKIE)?.value
+      : undefined;
+    const now = Date.now();
+    const authed = await verifyAdminSession(session, now, role, profileId);
     if (!login && !authed) {
       const url = request.nextUrl.clone();
       url.pathname = path + "/login";
@@ -38,7 +44,30 @@ export async function middleware(request: NextRequest) {
       url.pathname = path;
       return NextResponse.redirect(url);
     }
-    return NextResponse.next();
+    const response = NextResponse.next();
+    const remaining = Number(session?.split(".")[0]) - Math.floor(now / 1000);
+    if (
+      authed &&
+      !login &&
+      request.method === "GET" &&
+      remaining < 7 * 24 * 60 * 60
+    ) {
+      const options = {
+        httpOnly: true,
+        secure: process.env.NODE_ENV === "production",
+        sameSite: "lax" as const,
+        path: "/",
+        maxAge: SESSION_AGE_SECONDS,
+      };
+      response.cookies.set(
+        cookie,
+        await createAdminSession(now, role, profileId),
+        options,
+      );
+      if (profileId)
+        response.cookies.set(BARBER_PROFILE_COOKIE, profileId, options);
+    }
+    return response;
   }
 
   return updateSession(request);

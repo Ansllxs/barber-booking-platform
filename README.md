@@ -102,6 +102,7 @@ Abre [http://localhost:3000](http://localhost:3000).
 
 ## Accesos al panel de COELI
 
-- La agenda de barberos está en /barberos. El PIN operativo es el mismo de cuatro dígitos. No muestra montos ni reportes de ingresos.
+- La agenda de barberos está en /barberos. El PIN operativo es el mismo de cuatro dígitos. La agenda no muestra ingresos. El panel permite editar el catálogo compartido de servicios y el horario propio.
 - Administración está en /admin y abre en Ingresos. Para habilitar su acceso, configurar COELI_ADMIN_PIN con un PIN privado de cuatro dígitos distinto del PIN de barberos. Ambos paneles usan ADMIN_SESSION_SECRET para firmar sus sesiones.
-- Con un solo barbero activo, la agenda de barberos usa ese perfil. Si hay varios, BARBER_PANEL_SLUG puede asignar este acceso compartido a un único perfil. Para dar acceso individual a varios barberos se requieren credenciales separadas.
+- El barbero existente conserva el PIN 0000. Desde Administración → Barberos se puede agregar un perfil con su propio PIN. El barbero nuevo debe tener horarios configurados antes de aparecer en la reserva pública.
+- Antes de desplegar esta versión, aplicar scripts/sql/02-barber-access.sql. El cambio agrega un campo opcional y es compatible con la versión anterior.

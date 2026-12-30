@@ -1,6 +1,7 @@
 // Web Crypto works in server actions and the Next.js Edge middleware.
 export const ADMIN_COOKIE = "coeli_admin_v2";
 export const BARBER_COOKIE = "coeli_barber";
+export const BARBER_PROFILE_COOKIE = "coeli_barber_profile";
 export type PanelRole = "admin" | "barber";
 export const SESSION_AGE_SECONDS = 60 * 60 * 24 * 30;
 
@@ -19,9 +20,16 @@ async function key(secret: string) {
   );
 }
 
+function sessionPayload(role: PanelRole, expiry: string, profileId?: string) {
+  return new TextEncoder().encode(
+    ["coeli-panel-v2", role, expiry, profileId].filter(Boolean).join(":"),
+  );
+}
+
 export async function createAdminSession(
   now = Date.now(),
   role: PanelRole = "admin",
+  profileId?: string,
 ) {
   const secret = sessionSecret();
   if (!secret)
@@ -31,7 +39,7 @@ export async function createAdminSession(
   const signature = await crypto.subtle.sign(
     "HMAC",
     await key(secret),
-    new TextEncoder().encode(`coeli-panel-v2:${role}:${payload}`),
+    sessionPayload(role, payload, profileId),
   );
   const hex = Array.from(new Uint8Array(signature), (b) =>
     b.toString(16).padStart(2, "0"),
@@ -43,6 +51,7 @@ export async function verifyAdminSession(
   value: string | undefined,
   now = Date.now(),
   role: PanelRole = "admin",
+  profileId?: string,
 ) {
   const secret = sessionSecret();
   if (!secret || !value || !/^\d{1,12}\.[a-f0-9]{64}$/.test(value))
@@ -56,6 +65,6 @@ export async function verifyAdminSession(
     "HMAC",
     await key(secret),
     signature,
-    new TextEncoder().encode(`coeli-panel-v2:${role}:${payload}`),
+    sessionPayload(role, payload, profileId),
   );
 }
