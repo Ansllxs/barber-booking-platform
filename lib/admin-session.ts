@@ -1,5 +1,7 @@
 // Web Crypto works in server actions and the Next.js Edge middleware.
-export const ADMIN_COOKIE = "coeli_admin";
+export const ADMIN_COOKIE = "coeli_admin_v2";
+export const BARBER_COOKIE = "coeli_barber";
+export type PanelRole = "admin" | "barber";
 export const SESSION_AGE_SECONDS = 60 * 60 * 24 * 30;
 
 function sessionSecret() {
@@ -17,7 +19,10 @@ async function key(secret: string) {
   );
 }
 
-export async function createAdminSession(now = Date.now()) {
+export async function createAdminSession(
+  now = Date.now(),
+  role: PanelRole = "admin",
+) {
   const secret = sessionSecret();
   if (!secret)
     throw new Error("ADMIN_SESSION_SECRET must have at least 32 characters");
@@ -26,7 +31,7 @@ export async function createAdminSession(now = Date.now()) {
   const signature = await crypto.subtle.sign(
     "HMAC",
     await key(secret),
-    new TextEncoder().encode(payload),
+    new TextEncoder().encode(`coeli-panel-v2:${role}:${payload}`),
   );
   const hex = Array.from(new Uint8Array(signature), (b) =>
     b.toString(16).padStart(2, "0"),
@@ -37,6 +42,7 @@ export async function createAdminSession(now = Date.now()) {
 export async function verifyAdminSession(
   value: string | undefined,
   now = Date.now(),
+  role: PanelRole = "admin",
 ) {
   const secret = sessionSecret();
   if (!secret || !value || !/^\d{1,12}\.[a-f0-9]{64}$/.test(value))
@@ -50,6 +56,6 @@ export async function verifyAdminSession(
     "HMAC",
     await key(secret),
     signature,
-    new TextEncoder().encode(payload),
+    new TextEncoder().encode(`coeli-panel-v2:${role}:${payload}`),
   );
 }

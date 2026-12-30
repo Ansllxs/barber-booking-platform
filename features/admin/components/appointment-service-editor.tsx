@@ -14,12 +14,14 @@ export type ServiceOption = {
 };
 
 export function AppointmentServiceEditor({
+  showAmounts = true,
   id,
   current,
   services,
   estimated,
   completed,
 }: {
+  showAmounts?: boolean;
   id: string;
   current: ServiceOption;
   services: ServiceOption[];
@@ -103,36 +105,48 @@ export function AppointmentServiceEditor({
         >
           {options.map((s) => (
             <option key={s.id} value={s.id}>
-              {s.name} ·{" "}
-              {formatCrc(s.id === current.id ? current.priceCrc : s.priceCrc)}
+              {s.name}
+              {showAmounts && (
+                <>
+                  {" "}
+                  ·{" "}
+                  {formatCrc(
+                    s.id === current.id ? current.priceCrc : s.priceCrc,
+                  )}
+                </>
+              )}
             </option>
           ))}
         </select>
       </label>
-      {estimated ? (
-        <label className="block space-y-1 text-sm text-muted">
-          Precio realmente cobrado (₡)
-          <input
-            type="number"
-            min="0"
-            step="1"
-            value={price}
-            disabled={saving}
-            onChange={(e) => setPrice(e.target.value)}
-            className="min-h-11 w-full border border-border bg-surface px-3 text-foreground"
-          />
-          <span className="block text-xs">
-            El precio histórico es estimado. Verifica el monto antes de guardar.
-          </span>
-        </label>
-      ) : (
-        <p className="text-sm text-muted">
-          Nuevo precio:{" "}
-          <strong className="text-silver-bright">
-            {formatCrc(changed ? (selected?.priceCrc ?? 0) : current.priceCrc)}
-          </strong>
-        </p>
-      )}
+      {showAmounts &&
+        (estimated ? (
+          <label className="block space-y-1 text-sm text-muted">
+            Precio realmente cobrado (₡)
+            <input
+              type="number"
+              min="0"
+              step="1"
+              value={price}
+              disabled={saving}
+              onChange={(e) => setPrice(e.target.value)}
+              className="min-h-11 w-full border border-border bg-surface px-3 text-foreground"
+            />
+            <span className="block text-xs">
+              El precio histórico es estimado. Verifica el monto antes de
+              guardar.
+            </span>
+          </label>
+        ) : (
+          <p className="text-sm text-muted">
+            Nuevo precio:{" "}
+            <strong className="text-silver-bright">
+              {formatCrc(
+                changed ? (selected?.priceCrc ?? 0) : current.priceCrc,
+              )}
+            </strong>
+          </p>
+        ))}
       {!completed && changed && (
         <p className="text-xs text-muted">
           Duración nueva · {selected?.durationMinutes} min

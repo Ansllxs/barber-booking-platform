@@ -66,6 +66,10 @@ async function main() {
   const now = Date.UTC(2026, 11, 25);
   const token = await createAdminSession(now);
   assert.equal(await verifyAdminSession(token, now), true);
+  const barberToken = await createAdminSession(now, "barber");
+  assert.equal(await verifyAdminSession(barberToken, now, "barber"), true);
+  assert.equal(await verifyAdminSession(barberToken, now), false);
+  assert.equal(await verifyAdminSession(token, now, "barber"), false);
   assert.equal(await verifyAdminSession("authenticated", now), false);
   assert.equal(
     await verifyAdminSession(

@@ -27,7 +27,12 @@ export async function walkInOptions() {
   return { barbers };
 }
 
-export async function saveWalkIn(input: z.infer<typeof walkInSchema>) {
+export async function saveWalkIn(
+  input: z.infer<typeof walkInSchema>,
+  barberId?: string,
+) {
+  if (barberId && input.barberId !== barberId)
+    throw new AdminAppointmentError("Barbero no autorizado.");
   const startAt = fromZonedTime(
     input.date + "T" + input.time + ":00",
     BUSINESS.timezone,
@@ -45,6 +50,7 @@ export async function saveWalkIn(input: z.infer<typeof walkInSchema>) {
       if (input.version) {
         if (
           !previous ||
+          (barberId && previous.barberId !== barberId) ||
           previous.source !== "ADMIN" ||
           previous.status !== "COMPLETED" ||
           previous.updatedAt.toISOString() !== input.version ||

@@ -17,11 +17,15 @@ export function todayYmd(): string {
   return formatInTimeZone(new Date(), TIMEZONE, "yyyy-MM-dd");
 }
 
-export async function getAppointmentsForDate(dateYmd: string) {
+export async function getAppointmentsForDate(
+  dateYmd: string,
+  barberId?: string,
+) {
   const { dayStart, dayEnd } = dayBounds(dateYmd);
 
   return prisma.appointment.findMany({
     where: {
+      barberId,
       startAt: { gte: dayStart, lte: dayEnd },
       status: { not: "CANCELLED" },
     },
@@ -48,10 +52,7 @@ export async function getAdminDayStats(dateYmd: string) {
     ["PENDING", "CONFIRMED"].includes(a.status),
   );
   const completed = appointments.filter((a) => a.status === "COMPLETED");
-  const revenue = completed.reduce(
-    (sum, a) => sum + a.priceCrc,
-    0,
-  );
+  const revenue = completed.reduce((sum, a) => sum + a.priceCrc, 0);
 
   return {
     total: appointments.length,
@@ -65,26 +66,37 @@ export async function getAdminDayStats(dateYmd: string) {
 export async function updateAppointmentStatus(
   id: string,
   status: "CONFIRMED" | "COMPLETED" | "CANCELLED" | "NO_SHOW",
+  barberId?: string,
 ) {
   const manual = id.startsWith("walkin-");
-  if (manual && status !== "CANCELLED") throw new AdminAppointmentError("Usa el editor de servicios manuales.");
+  if (manual && status !== "CANCELLED")
+    throw new AdminAppointmentError("Usa el editor de servicios manuales.");
   return prisma.appointment.update({
-    where: manual ? { id, source: "ADMIN", status: "COMPLETED" } : { id },
+    where: manual
+      ? { id, barberId, source: "ADMIN", status: "COMPLETED" }
+      : { id, barberId },
     data: {
       status,
-      cancellationReason: status === "CANCELLED" ? "Cancelada desde el panel" : null,
+      cancellationReason:
+        status === "CANCELLED" ? "Cancelada desde el panel" : null,
     },
     include: {
-      service: { select: { name: true, priceCrc: true, durationMinutes: true } },
+      service: {
+        select: { name: true, priceCrc: true, durationMinutes: true },
+      },
       barber: { select: { name: true } },
     },
   });
 }
 
-export async function updateAppointmentNotes(id: string, notes: string | null) {
+export async function updateAppointmentNotes(
+  id: string,
+  notes: string | null,
+  barberId?: string,
+) {
   const trimmed = notes?.trim() || null;
   return prisma.appointment.update({
-    where: { id },
+    where: { id, barberId },
     data: { notes: trimmed },
     select: { id: true, notes: true },
   });
@@ -92,20 +104,24 @@ export async function updateAppointmentNotes(id: string, notes: string | null) {
 
 export class AdminAppointmentError extends Error {}
 
-export async function changeAppointmentService(input: {
-  id: string;
-  serviceId: string;
-  expectedServiceId: string;
-  expectedPriceCrc: number;
-  historicalPriceCrc?: number;
-}) {
+export async function changeAppointmentService(
+  input: {
+    id: string;
+    serviceId: string;
+    expectedServiceId: string;
+    expectedPriceCrc: number;
+    historicalPriceCrc?: number;
+  },
+  barberId?: string,
+) {
   return prisma.$transaction(
     async (tx) => {
       const appointment = await tx.appointment.findUnique({
-        where: { id: input.id },
+        where: { id: input.id, barberId },
       });
       if (
-        !appointment || appointment.id.startsWith("walkin-") ||
+        !appointment ||
+        appointment.id.startsWith("walkin-") ||
         !["PENDING", "CONFIRMED", "COMPLETED"].includes(appointment.status)
       ) {
         throw new AdminAppointmentError(
@@ -132,7 +148,8 @@ export async function changeAppointmentService(input: {
       }
       if (
         appointment.priceEstimated &&
-        input.historicalPriceCrc === undefined
+        input.historicalPriceCrc === undefined &&
+        (!barberId || service.id === appointment.serviceId)
       ) {
         throw new AdminAppointmentError(
           "Confirma el precio histórico antes de guardar.",

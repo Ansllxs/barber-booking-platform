@@ -27,11 +27,13 @@ export function WalkInForm({
   services,
   options,
   record,
+  showAmounts = true,
 }: {
   date: string;
   services: ServiceOption[];
   options: WalkInOptions;
   record?: Existing;
+  showAmounts?: boolean;
 }) {
   const barbers =
     record && !options.barbers.some((b) => b.id === record.barberId)
@@ -122,8 +124,8 @@ export function WalkInForm({
         {record ? "Editar servicio manual" : "Agregar servicio manual"}
       </h2>
       <p className="text-sm text-muted">
-        Ingresos del {date.split("-").reverse().join("/")} · Sin notificaciones
-        de reserva.
+        {showAmounts ? "Ingresos del" : "Servicio del"}{" "}
+        {date.split("-").reverse().join("/")} · Sin notificaciones de reserva.
       </p>
 
       <div className="grid gap-3 @md:grid-cols-2">
@@ -157,11 +159,17 @@ export function WalkInForm({
             )}
             {services.map((s) => (
               <option key={s.id} value={s.id}>
-                {s.name} ·{" "}
-                {formatCrc(
-                  record?.service.id === s.id
-                    ? record.service.priceCrc
-                    : s.priceCrc,
+                {s.name}
+                {showAmounts && (
+                  <>
+                    {" "}
+                    ·{" "}
+                    {formatCrc(
+                      record?.service.id === s.id
+                        ? record.service.priceCrc
+                        : s.priceCrc,
+                    )}
+                  </>
                 )}
               </option>
             ))}
@@ -228,7 +236,9 @@ export function WalkInForm({
             ? "Guardando…"
             : record
               ? "Guardar cambios"
-              : "Registrar ingreso"}
+              : showAmounts
+                ? "Registrar ingreso"
+                : "Guardar servicio"}
         </button>
       </div>
     </form>

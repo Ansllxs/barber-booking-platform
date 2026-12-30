@@ -1,11 +1,17 @@
 import { type NextRequest, NextResponse } from "next/server";
 import { updateSession } from "@/lib/supabase/middleware";
 
-import { ADMIN_COOKIE, verifyAdminSession } from "@/lib/admin-session";
+import {
+  ADMIN_COOKIE,
+  BARBER_COOKIE,
+  verifyAdminSession,
+} from "@/lib/admin-session";
 
 export async function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
-  const isAdmin = pathname.startsWith("/admin");
+  const isAdmin = pathname === "/admin" || pathname.startsWith("/admin/");
+  const isBarber =
+    pathname === "/barberos" || pathname.startsWith("/barberos/");
   const isAdminLogin = pathname === "/admin/login";
 
   // PIN gate when Supabase Auth is not configured yet
@@ -14,18 +20,22 @@ export async function middleware(request: NextRequest) {
       process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY,
   );
 
-  if (isAdmin && !supabaseConfigured) {
+  if (isBarber || (isAdmin && !supabaseConfigured)) {
+    const path = isBarber ? "/barberos" : "/admin";
+    const login = isBarber ? pathname === "/barberos/login" : isAdminLogin;
     const authed = await verifyAdminSession(
-      request.cookies.get(ADMIN_COOKIE)?.value,
+      request.cookies.get(isBarber ? BARBER_COOKIE : ADMIN_COOKIE)?.value,
+      Date.now(),
+      isBarber ? "barber" : "admin",
     );
-    if (!isAdminLogin && !authed) {
+    if (!login && !authed) {
       const url = request.nextUrl.clone();
-      url.pathname = "/admin/login";
+      url.pathname = path + "/login";
       return NextResponse.redirect(url);
     }
-    if (isAdminLogin && authed) {
+    if (login && authed && !isBarber) {
       const url = request.nextUrl.clone();
-      url.pathname = "/admin";
+      url.pathname = path;
       return NextResponse.redirect(url);
     }
     return NextResponse.next();
@@ -35,5 +45,5 @@ export async function middleware(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/admin/:path*", "/auth/login"],
+  matcher: ["/admin/:path*", "/barberos/:path*", "/auth/login"],
 };

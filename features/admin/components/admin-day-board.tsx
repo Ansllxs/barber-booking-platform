@@ -45,7 +45,7 @@ type AppointmentRow = {
   endAt: string;
   status: string;
   notes: string | null;
-  priceEstimated: boolean;
+  priceEstimated?: boolean;
   service: {
     id: string;
     name: string;
@@ -62,7 +62,8 @@ type Props = {
   total: number;
   upcoming: number;
   completed: number;
-  revenueCrc: number;
+  role?: "admin" | "barber";
+  revenueCrc?: number;
   appointments: AppointmentRow[];
 };
 
@@ -74,9 +75,12 @@ export function AdminDayBoard({
   upcoming,
   completed,
   revenueCrc,
+  role = "admin",
   appointments,
 }: Props) {
   const router = useRouter();
+  const showAmounts = role === "admin";
+  const agendaPath = showAmounts ? "/admin/ingresos/agenda" : "/barberos";
   const [pending, startTransition] = useTransition();
   const [busyId, setBusyId] = useState<string | null>(null);
   const [now, setNow] = useState(() => new Date());
@@ -119,7 +123,7 @@ export function AdminDayBoard({
   );
 
   function goTo(nextDate: string) {
-    router.push(`/admin?date=${nextDate}`);
+    router.push(`${agendaPath}?date=${nextDate}`);
   }
 
   function shift(days: number) {
@@ -186,7 +190,10 @@ export function AdminDayBoard({
   return (
     <div className="bg-luxury min-h-dvh">
       <div className="mx-auto w-full max-w-5xl px-5 py-5 md:px-8 md:py-6">
-        <AdminNav subtitle={`${isToday ? "Hoy" : dateLabel} · ${clock}`} />
+        <AdminNav
+          role={role}
+          subtitle={`${isToday ? "Hoy" : dateLabel} · ${clock}`}
+        />
 
         <div className="mt-5 flex items-stretch gap-2 md:gap-3">
           <button
@@ -230,16 +237,21 @@ export function AdminDayBoard({
           <Stat value={String(completed)} label="Listas" />
           <Stat value={String(total)} label="Total" />
         </div>
-        <div className="border border-t-0 border-border bg-surface px-3 py-3 text-center text-silver">
-          Ingresos del día · {formatCrc(revenueCrc)}
-          {appointments.some(
-            (a) => a.status === "COMPLETED" && a.priceEstimated,
-          ) && <p className="text-xs text-muted">Incluye precios estimados</p>}
-        </div>
+        {showAmounts && revenueCrc !== undefined && (
+          <div className="border border-t-0 border-border bg-surface px-3 py-3 text-center text-silver">
+            Ingresos del día · {formatCrc(revenueCrc)}
+            {appointments.some(
+              (a) => a.status === "COMPLETED" && a.priceEstimated,
+            ) && (
+              <p className="text-xs text-muted">Incluye precios estimados</p>
+            )}
+          </div>
+        )}
 
         {date <= todayYmd &&
           new Date(date + "T00:00:00Z").getUTCDay() !== 0 && (
             <WalkInForm
+              showAmounts={showAmounts}
               key={date}
               date={date}
               options={options}
@@ -330,9 +342,14 @@ export function AdminDayBoard({
                   </p>
                   <p className="mt-1 text-sm text-muted">
                     {appt.service.name} ·{" "}
-                    {formatDuration(appt.service.durationMinutes)} ·{" "}
-                    {formatCrc(appt.service.priceCrc)}
-                    {appt.priceEstimated && " (estimado)"}
+                    {formatDuration(appt.service.durationMinutes)}
+                    {showAmounts && (
+                      <>
+                        {" "}
+                        · {formatCrc(appt.service.priceCrc)}
+                        {appt.priceEstimated && " (estimado)"}
+                      </>
+                    )}
                   </p>
                   <p className="mt-1 text-sm text-silver">
                     {appt.barber.name.split(" ")[0] ?? appt.barber.name}
@@ -362,6 +379,7 @@ export function AdminDayBoard({
                         </p>
                       )}
                       <WalkInForm
+                        showAmounts={showAmounts}
                         key={appt.version}
                         record={appt}
                         date={date}
@@ -428,6 +446,7 @@ export function AdminDayBoard({
 
                       {appt.status !== "NO_SHOW" && (
                         <AppointmentServiceEditor
+                          showAmounts={showAmounts}
                           key={
                             appt.id +
                             appt.service.id +
@@ -437,7 +456,9 @@ export function AdminDayBoard({
                           id={appt.id}
                           current={appt.service}
                           services={services}
-                          estimated={appt.priceEstimated}
+                          estimated={
+                            showAmounts && Boolean(appt.priceEstimated)
+                          }
                           completed={appt.status === "COMPLETED"}
                         />
                       )}

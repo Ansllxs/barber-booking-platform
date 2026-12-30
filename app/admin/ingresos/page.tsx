@@ -157,7 +157,7 @@ export default async function RevenuePage({
           {r.daily.map((d) => (
             <Link
               key={d.date}
-              href={`/admin?date=${d.date}`}
+              href={`/admin/ingresos/agenda?date=${d.date}`}
               className="block border-t border-border py-3 hover:bg-background"
             >
               <div className="flex flex-wrap justify-between gap-2 text-sm">

@@ -3,10 +3,13 @@
 import { saveWalkIn, walkInSchema } from "@/services/walk-in.service";
 import {
   ADMIN_COOKIE,
+  BARBER_COOKIE,
+  type PanelRole,
   SESSION_AGE_SECONDS,
   createAdminSession,
   verifyAdminSession,
 } from "@/lib/admin-session";
+import { getBarberAccess, getBarberPanelProfile } from "@/lib/barber-access";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
@@ -23,7 +26,13 @@ import { z } from "zod";
 import { rateLimit } from "@/lib/rate-limit";
 import type { ActionResult } from "@/types/booking";
 
-const ADMIN_PIN = "0000";
+const BARBER_PIN = "0000";
+
+async function getAgendaAccess(): Promise<{ barberId?: string } | null> {
+  if (await isAdminAuthenticated()) return {};
+  const barber = await getBarberAccess();
+  return barber ? { barberId: barber.id } : null;
+}
 
 export async function isAdminAuthenticated(): Promise<boolean> {
   const jar = await cookies();
@@ -38,19 +47,34 @@ export async function requireAdmin() {
 
 export async function adminLoginAction(
   pin: string,
+  role: PanelRole = "admin",
 ): Promise<ActionResult<{ ok: true }>> {
-  const limited = rateLimit("admin-login", 10, 60_000);
+  if (role !== "admin" && role !== "barber")
+    return { success: false, error: "Acceso inválido" };
+  const limited = rateLimit("panel-login-" + role, 10, 60_000);
   if (!limited.success) {
     return { success: false, error: "Demasiados intentos. Espera un minuto." };
   }
 
-  if (typeof pin !== "string" || pin.trim() !== ADMIN_PIN) {
+  const expected =
+    role === "barber" ? BARBER_PIN : process.env.COELI_ADMIN_PIN?.trim();
+  if (!expected || (role === "admin" && !/^\d{6}$/.test(expected)))
+    return {
+      success: false,
+      error: "El acceso administrativo no está configurado.",
+    };
+  if (typeof pin !== "string" || pin.trim() !== expected) {
     return { success: false, error: "PIN incorrecto" };
   }
 
   let session: string;
   try {
-    session = await createAdminSession();
+    if (role === "barber" && !(await getBarberPanelProfile()))
+      return {
+        success: false,
+        error: "La administración debe asignar un barbero a este acceso.",
+      };
+    session = await createAdminSession(Date.now(), role);
   } catch {
     return {
       success: false,
@@ -58,7 +82,8 @@ export async function adminLoginAction(
     };
   }
   const jar = await cookies();
-  jar.set(ADMIN_COOKIE, session, {
+  jar.delete(role === "barber" ? ADMIN_COOKIE : BARBER_COOKIE);
+  jar.set(role === "barber" ? BARBER_COOKIE : ADMIN_COOKIE, session, {
     httpOnly: true,
     sameSite: "lax",
     secure: process.env.NODE_ENV === "production",
@@ -73,6 +98,12 @@ export async function adminLogoutAction() {
   const jar = await cookies();
   jar.delete(ADMIN_COOKIE);
   redirect("/admin/login");
+}
+
+export async function barberLogoutAction() {
+  const jar = await cookies();
+  jar.delete(BARBER_COOKIE);
+  redirect("/barberos/login");
 }
 
 export async function getAdminDayAction(
@@ -99,16 +130,20 @@ export async function setAppointmentStatusAction(input: {
   id: string;
   status: "CONFIRMED" | "COMPLETED" | "CANCELLED" | "NO_SHOW";
 }): Promise<ActionResult<{ id: string; status: string }>> {
-  if (!(await isAdminAuthenticated())) {
-    return { success: false, error: "No autorizado" };
-  }
+  const access = await getAgendaAccess();
+  if (!access) return { success: false, error: "No autorizado" };
 
   try {
-    const updated = await updateAppointmentStatus(input.id, input.status);
+    const updated = await updateAppointmentStatus(
+      input.id,
+      input.status,
+      access.barberId,
+    );
 
     // Al cancelar (u otros cambios), refrescar panel y flujo público de reserva
     // para que el horario vuelva a aparecer disponible de inmediato.
     revalidatePath("/admin");
+    revalidatePath("/barberos");
     revalidatePath("/admin/ingresos");
     revalidatePath("/reservar");
 
@@ -126,15 +161,19 @@ export async function setAppointmentNotesAction(input: {
   id: string;
   notes: string;
 }): Promise<ActionResult<{ id: string; notes: string | null }>> {
-  if (!(await isAdminAuthenticated())) {
-    return { success: false, error: "No autorizado" };
-  }
+  const access = await getAgendaAccess();
+  if (!access) return { success: false, error: "No autorizado" };
 
   const notes = input.notes.trim().slice(0, 500);
 
   try {
-    const updated = await updateAppointmentNotes(input.id, notes);
+    const updated = await updateAppointmentNotes(
+      input.id,
+      notes,
+      access.barberId,
+    );
     revalidatePath("/admin");
+    revalidatePath("/barberos");
     return {
       success: true,
       data: { id: updated.id, notes: updated.notes },
@@ -186,8 +225,8 @@ export async function contactCustomerWhatsAppAction(input: {
 export async function changeAppointmentServiceAction(
   input: unknown,
 ): Promise<ActionResult<{ id: string }>> {
-  if (!(await isAdminAuthenticated()))
-    return { success: false, error: "No autorizado" };
+  const access = await getAgendaAccess();
+  if (!access) return { success: false, error: "No autorizado" };
   const parsed = z
     .object({
       id: z.string().min(1),
@@ -200,8 +239,14 @@ export async function changeAppointmentServiceAction(
   if (!parsed.success)
     return { success: false, error: "Servicio o precio inválido" };
   try {
-    const updated = await changeAppointmentService(parsed.data);
+    const updated = await changeAppointmentService(
+      access.barberId
+        ? { ...parsed.data, historicalPriceCrc: undefined }
+        : parsed.data,
+      access.barberId,
+    );
     revalidatePath("/admin");
+    revalidatePath("/barberos");
     revalidatePath("/admin/ingresos");
     revalidatePath("/reservar");
     revalidatePath("/reservar/exito/" + updated.id);
@@ -221,14 +266,15 @@ export async function changeAppointmentServiceAction(
 export async function saveWalkInAction(
   input: unknown,
 ): Promise<ActionResult<{ id: string }>> {
-  if (!(await isAdminAuthenticated()))
-    return { success: false, error: "No autorizado" };
+  const access = await getAgendaAccess();
+  if (!access) return { success: false, error: "No autorizado" };
   const parsed = walkInSchema.safeParse(input);
   if (!parsed.success)
     return { success: false, error: "Revisa los datos del servicio manual." };
   try {
-    const saved = await saveWalkIn(parsed.data);
+    const saved = await saveWalkIn(parsed.data, access.barberId);
     revalidatePath("/admin");
+    revalidatePath("/barberos");
     revalidatePath("/admin/ingresos");
     return { success: true, data: { id: saved.id } };
   } catch (error) {

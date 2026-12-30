@@ -21,6 +21,7 @@ async function guard() {
 
 function revalidatePublic() {
   revalidatePath("/admin");
+  revalidatePath("/barberos");
   revalidatePath("/admin/servicios");
   revalidatePath("/admin/horarios");
   revalidatePath("/reservar");

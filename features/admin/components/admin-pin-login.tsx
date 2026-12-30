@@ -1,13 +1,19 @@
 "use client";
 
 import { useEffect, useRef, useState, useTransition } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Delete } from "lucide-react";
 import { adminLoginAction } from "@/actions/admin";
 import { BrandLogo } from "@/components/brand/logo";
 import { cn } from "@/lib/utils";
 
-export function AdminPinLogin() {
+export function AdminPinLogin({
+  role = "admin",
+}: {
+  role?: "admin" | "barber";
+}) {
+  const length = role === "admin" ? 6 : 4;
   const router = useRouter();
   const [pin, setPin] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -15,18 +21,18 @@ export function AdminPinLogin() {
   const submitting = useRef(false);
 
   function attemptLogin(value: string) {
-    if (submitting.current || value.length !== 4) return;
+    if (submitting.current || value.length !== length) return;
     submitting.current = true;
     setError(null);
     startTransition(() => {
-      void adminLoginAction(value).then((result) => {
+      void adminLoginAction(value, role).then((result) => {
         submitting.current = false;
         if (!result.success) {
           setError(result.error);
           setPin("");
           return;
         }
-        router.replace("/admin");
+        router.replace(role === "admin" ? "/admin" : "/barberos");
         router.refresh();
       });
     });
@@ -35,7 +41,7 @@ export function AdminPinLogin() {
   function pressDigit(digit: string) {
     if (pending) return;
     setPin((current) => {
-      if (current.length >= 4) return current;
+      if (current.length >= length) return current;
       return current + digit;
     });
   }
@@ -47,7 +53,7 @@ export function AdminPinLogin() {
   }
 
   useEffect(() => {
-    if (pin.length === 4) attemptLogin(pin);
+    if (pin.length === length) attemptLogin(pin);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pin]);
 
@@ -63,14 +69,24 @@ export function AdminPinLogin() {
               COELI BARBER CLUB
             </p>
             <h1 className="font-display mt-2 text-3xl text-silver-bright">
-              Agenda
+              {role === "admin" ? "Administración" : "Agenda de barbería"}
             </h1>
-            <p className="mt-2 text-sm text-muted">Ingresá el PIN</p>
+            <p className="mt-2 text-sm text-muted">
+              Ingresá el PIN de {length} dígitos
+            </p>
+            <Link
+              className="mt-3 inline-block text-sm text-gold hover:underline"
+              href={role === "admin" ? "/barberos/login" : "/admin/login"}
+            >
+              {role === "admin"
+                ? "Ir al acceso de barberos"
+                : "Ir al acceso de administración"}
+            </Link>
           </div>
         </div>
 
         <div className="flex justify-center gap-3">
-          {Array.from({ length: 4 }).map((_, i) => (
+          {Array.from({ length }).map((_, i) => (
             <span
               key={i}
               className={cn(
